@@ -3,7 +3,7 @@
 Este arquivo orienta o Claude Code quando trabalha **dentro de `ps1-boilerplate-v2/`**. Complementa `../CLAUDE.md` (regras do usuário). Responder em português.
 
 ## O que é esta pasta
-Base de conhecimento e modelo para recompilação estática de jogos de PS1 com o psxrecomp. Versão 2, de 22/12/2026: o original `../ps1-boilerplate/` mais o que veio do título C. Consolida o título A (`../ps1-metal-slug1/`), o título B (`../ps1-police-chases/`), o título C (`../ps1-title-c/`, Windows) e as notas da raiz (`../ps1-estrategia.md`, `../guia-recomp-com-claude.md`, `../ps1-licoes-recompilacao-estatica.md`, `../ps1-controles-teclado.md`, prompts). **Não é um projeto de jogo:** não há disco, build nem submódulo aqui.
+Base de conhecimento e modelo para recompilação estática de jogos de PS1 com o psxrecomp. Versão 2, de 22/12/2026: o original `../ps1-boilerplate/` mais o que veio do título C. Consolida o título A (`../ps1-metal-slug1/`), o título B (`../ps1-police-chases/`), o título C (`../ps1-title-c/`, Windows) e as notas da raiz (`docs/referencia/ps1-estrategia.md`, `../guia-recomp-com-claude.md`, `docs/referencia/ps1-licoes-recompilacao-estatica.md`, `docs/07-controles.md`, prompts). **Não é um projeto de jogo:** não há disco, build nem submódulo aqui.
 
 - `README.md`: índice e resumo. `PROMPT.md`: prompt para um jogo novo. `CHECKLIST.md`: passo a passo.
 - `docs/01..08`: estratégia, fluxo, desempenho, depuração, armadilhas, casos, controles e lacunas. `docs/ambiente/`: preparar o ambiente (Linux original, Linux novo com `scripts/setup-ambiente.sh`, Linux + Windows, Windows em uso). **Nunca instalar no disco do sistema.**
@@ -30,6 +30,22 @@ Base de conhecimento e modelo para recompilação estática de jogos de PS1 com 
 - **Toda afirmação de desempenho precisa de número medido** (mesma rodada, 3 execuções alternadas) e da origem (projeto/arquivo). Sem estimativa no lugar de medida.
 - **Patches:** ao trocar ou acrescentar, verificar a aplicação em sequência num commit limpo (`git worktree add` + `git apply`) e atualizar a ordem, os SHA-256 e a tabela em `patches/README.md`, `novo-projeto.sh` e `docs/02-fluxo-de-construcao.md` §3.
 - **Scripts:** manter `config.sh` como fonte das variáveis (`TITLE_DIR`, `EXE`, `CUE`, `BIOS_RETAIL`, `SCRATCH`, `PSX_PORT`). Checar a sintaxe (`python3 -m py_compile`, `bash -n`) e apagar `__pycache__`. Quando um script for testado de ponta a ponta num jogo, registrar em `docs/08-lacunas.md` (item 1).
-- **Ao fim de cada projeto novo:** levar as lições gerais para `docs/`, o caso para `06-casos-*.md`, riscar/acrescentar itens em `08-lacunas.md` e espelhar o essencial em `../ps1-licoes-recompilacao-estatica.md`.
-- Não commitar nem dar push sem pedido (esta pasta não é repositório git). Não usar `/ship` nem `/steward`.
+- **Ao fim de cada projeto novo:** levar as lições gerais para `docs/`, o caso para `06-casos-*.md`, riscar/acrescentar itens em `08-lacunas.md` e espelhar o essencial em `docs/referencia/ps1-licoes-recompilacao-estatica.md`.
+- Não commitar nem dar push sem pedido. Esta pasta é um repositório git **público** (`github.com/fr33acc0002/ps1-boilerplate`): nada pessoal entra nele (ver a seção abaixo). Não usar `/ship` nem `/steward`.
 - **Processos longos em segundo plano (builds, cache AOT, PGO, benchmark, testes de scripts): status ao usuário a cada 3 minutos**, com o Monitor (`sleep 180`, cobrindo erros também; religar ao expirar em 30 min), e o resultado registrado nos `.md` ao terminar.
+
+## Notas pessoais (`docs/notas/`): sincronizar com um artifact privado
+`docs/notas/` fica fora do git (`.gitignore`), porque o repositório é público. A cópia de segurança é o artifact privado **"Notas pessoais de recomp"**, slug `4f40e80d-d1a1-43e2-baaa-d227d66f67aa`. Ele guarda `notas.md`, um pacote com todas as notas (cada uma começa com `---`, `# arquivo: <caminho>`, `---`), e um `index.html` para leitura. O pacote é gerado e separado por `scripts/notas_sync.py`.
+
+- **No push (só quando o usuário pedir o push):** antes do `git push`:
+  1. `python3 -I scripts/notas_sync.py check` (a ida e volta tem de dar idêntica);
+  2. `python3 -I scripts/notas_sync.py pack` (gera `docs/notas/.artifact/notas.md` e `index.html`);
+  3. `get_artifact` do slug para obter a versão atual, depois `list_files` e comparar o sha256 do `notas.md` remoto com o do último pack. Se for diferente do que este computador enviou por último, alguém mudou as notas em outro lugar: fazer o pull antes e não sobrescrever;
+  4. `publish_files` com o slug, `base_version` = versão lida, arquivos `index.html` e `notas.md` de `docs/notas/.artifact/`. Em conflito de versão, parar e perguntar.
+  5. Conferir pelo `list_files` que o sha256 remoto do `notas.md` é igual ao local.
+- **No pull:** depois do `git pull`, baixar o pacote (`read_file` com `paths: ["notas.md"]`, que salva o arquivo localmente), separar numa pasta temporária (`notas_sync.py unpack <arquivo> --dest <tmp>`) e comparar com `docs/notas/` (`diff -r --exclude=.artifact`):
+  - arquivo só no artifact → copiar para `docs/notas/`;
+  - arquivo diferente nos dois → mostrar a diferença ao usuário e perguntar qual vale;
+  - arquivo só no local → manter (vai no próximo push). **Nunca apagar uma nota local sem confirmação.**
+- Nunca compartilhar o artifact nem torná-lo público, e nunca colocar nada de `docs/notas/` em arquivo versionado.
+- A sincronização só acontece quando o Claude faz o push ou o pull. Um `git push` manual no terminal não atualiza o artifact.

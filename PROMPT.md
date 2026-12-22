@@ -1,6 +1,6 @@
 # Prompt para o próximo recomp PS1
 
-Versão do `recomp/ps1-prompt-proximo-titulo.md` que aponta para este boilerplate. No Windows, trocar os caminhos `/media/...` e seguir `docs/build-recipe-windows.md`. Antes de colar: trocar `<Linux ou Windows>`, `<JOGO>`, `<REGIÃO>` e `<CAMINHO DO .cue>`. O projeto pode ser criado depois da etapa 1 com `scripts/novo-projeto.sh <nome-generico> <.cue>`.
+Versão do `docs/notas/prompts/ps1-prompt-proximo-titulo.md` (nota local, fora do git) que aponta para este boilerplate. No Windows, trocar os caminhos `/media/...` e seguir `docs/build-recipe-windows.md`. Antes de colar: trocar `<Linux ou Windows>`, `<JOGO>`, `<REGIÃO>` e `<CAMINHO DO .cue>`. O projeto pode ser criado depois da etapa 1 com `scripts/novo-projeto.sh <nome-generico> <.cue>`.
 
 ```
 Tenho o "<JOGO>" de PlayStation 1 (<REGIÃO>) original, com dump do meu disco em CUE/BIN em:
@@ -9,7 +9,7 @@ Quero um port nativo para <Linux ou Windows> por recompilação estática com o 
 
 Contexto que você DEVE ler antes de qualquer coisa (já fiz três jogos):
 - /media/<user>/<disco>/recomp/CLAUDE.md (regras do usuário)
-- /media/<user>/<disco>/recomp/ps1-licoes-recompilacao-estatica.md (lições, ferramentas, armadilhas, checklist)
+- /media/<user>/<disco>/recomp/ps1-boilerplate/docs/referencia/ps1-licoes-recompilacao-estatica.md (lições, ferramentas, armadilhas, checklist)
 - /media/<user>/<disco>/recomp/ps1-boilerplate-v2/README.md e docs/01..08 (conhecimento consolidado dos três projetos: fluxo, desempenho, depuração, armadilhas, lacunas)
 - ps1-boilerplate-v2/CHECKLIST.md (siga e marque)
 - No psxrecomp: README.md, CLAUDE.md, AGENTS.md, docs/GETTING_STARTED.md, docs/BUILDING.md, docs/GAME_PROJECT_SETUP.md, docs/EXECUTION_MODEL.md, docs/AOT_SHARDING.md, docs/COMPILING_OVERLAYS.md
@@ -60,5 +60,5 @@ Método para crash/travamento (o que funcionou antes):
 Documentação (registrar na hora, não no fim):
 - docs/FEASIBILITY.md, docs/PLANO.md, docs/DEVLOG.md ("## AAAA-MM-DD: título", com o comando que funcionou, o erro, a causa e "Não afirmado:"), docs/ISSUES.md (tabela numerada; cada bug vira docs/bugfix-<causa>.md).
 - Com um build bom: docs/build-recipe-quick.md, os patches em docs/patches/ e as cópias de keybinds/config/settings e dos scripts em backup-build/.
-- Logs brutos e dumps fora do git. Novas lições em recomp/ps1-licoes-recompilacao-estatica.md.
+- Logs brutos e dumps fora do git. Novas lições em recomp/ps1-boilerplate/docs/referencia/ps1-licoes-recompilacao-estatica.md.
 ```

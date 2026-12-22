@@ -38,6 +38,6 @@ Marcar à medida que avança. Detalhes em `docs/02-fluxo-de-construcao.md` e `do
 - [ ] `repro_hidden.py` confirma que a janela oculta não trava.
 
 ## Fechamento
-- [ ] Lições novas em `recomp/ps1-licoes-recompilacao-estatica.md` e, se forem gerais, em `ps1-boilerplate-v2/docs/`.
+- [ ] Lições novas em `recomp/ps1-boilerplate/docs/referencia/ps1-licoes-recompilacao-estatica.md` e, se forem gerais, em `ps1-boilerplate-v2/docs/`.
 - [ ] Lacunas de `docs/08-lacunas.md` resolvidas pelo projeto, atualizadas.
 - [ ] Cópias de controles, manifestos e scripts em `backup-build/`. Commit só se o usuário pedir.

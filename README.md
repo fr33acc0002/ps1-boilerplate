@@ -4,7 +4,7 @@ Consolida, em 22/12/2026, o que foi aprendido em:
 - **título A** (`../ps1-metal-slug1/`, 2D): dois crashes de núcleo corrigidos, motor de 25% para 99,9% nativo;
 - **título B** (`../ps1-police-chases/`, 3D com FMV): jogável em ~2 h, de 25–29 para **~57 q/s** em jogo;
 - **título C** (`../ps1-title-c/`, 3D, 14 overlays, **Windows**): jogável em 20 min a partir do plano, 59,94 fps só com o `quick`;
-- **pesquisa e notas** de `../` (`ps1-estrategia.md`, `guia-recomp-com-claude.md`, `ps1-licoes-recompilacao-estatica.md`, `ps1-controles-teclado.md` e os prompts).
+- **pesquisa** em `docs/referencia/` (`ps1-estrategia.md`, `ps1-licoes-recompilacao-estatica.md`, `ps1-enhanced.md`, `ps1-enhanced-performace.md`); o `guia-recomp-com-claude.md` continua em `../`. As notas pessoais ficam em `docs/notas/`, fora do git (ver `docs/README.md`).
 
 **O que muda em relação ao `../ps1-boilerplate/` (mantido intacto):** o sexto patch (`gpu-draw-pacing`), o caso C, a receita do Windows, o fluxo para vários overlays, o controle como alternativa ao teclado e as lacunas atualizadas.
 
@@ -32,7 +32,10 @@ Nada aqui contém conteúdo do disco ou da BIOS. Uso pessoal e não comercial (l
 | `docs/07-controles.md` | mapa de teclas padrão, controle (gamepad), volume e máscaras de botões por script |
 | `docs/08-lacunas.md` | o que ainda não se sabe (ler antes de prometer prazo) |
 | `patches/` | os 7 patches de núcleo para `a4243da5` (verificados em sequência) + `README.md` |
-| `scripts/` | `config.sh`, `psxtcp.py`, `nav.py` (**único a adaptar por jogo**), `bench.py`, `rodada.sh`, `pgo_train_real.py`, `build-final.sh`, `instalar-controles.sh`, `dbg.py`, `isols.py`, `repro_hidden.py`, `stall_capture.py` + `stall.gdb`, `novo-projeto.sh`; do título C: `dbgw.py`, `medir_nativo.py`, `gerar_perfil_overlays.py`, `compilar_overlays.py` e `windows/` (`env.ps1`, `build-quick.ps1`, `jogar.ps1`) |
+| `scripts/` | `config.sh`, `psxtcp.py`, `nav.py` (**único a adaptar por jogo**), `bench.py`, `rodada.sh`, `pgo_train_real.py`, `build-final.sh`, `instalar-controles.sh`, `dbg.py`, `isols.py`, `repro_hidden.py`, `stall_capture.py` + `stall.gdb`, `novo-projeto.sh`; do título C: `dbgw.py`, `medir_nativo.py`, `gerar_perfil_overlays.py`, `compilar_overlays.py`, `windows/` (`env.ps1`, `build-quick.ps1`, `jogar.ps1`) e `notas_sync.py` (pacote das notas pessoais para o artifact privado) |
+| `docs/README.md` | índice de `docs/`: o que é processo de recomp e o que são notas pessoais |
+| `docs/referencia/` | pesquisa e lições que valem para todo recomp: estratégia, lições do título A, melhorias (widescreen, netplay) e soluções de fps/travadas |
+| `docs/notas/` | **local, fora do git** (`.gitignore`): notas pessoais do usuário (discos, perfil de jogos, pedido original de controles, prompts antigos, históricos de chat) |
 | `docs/ambiente/` | Estratégias de ambiente: `1-maquina-atual.md`, `2-nova-maquina-linux.md` (com `scripts/setup-ambiente.sh`, sem sudo, fora do disco do sistema), `3-nova-maquina-linux-e-windows.md`, `4-maquina-windows-atual.md` |
 | `template/` | `CLAUDE.md` do projeto (com as notas fixas do usuário), `STATUS.md`, `env.sh`, `jogar.sh`, manifestos release, `.gitignore`, `docs/` (PLANO, FEASIBILITY, DEVLOG, ISSUES, bugfix-MODELO, build-recipe, performance, controles) |
 

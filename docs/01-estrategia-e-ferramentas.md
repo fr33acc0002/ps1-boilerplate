@@ -1,6 +1,6 @@
 # 01. Estratégia e escolha de ferramentas (PS1)
 
-Fontes: `recomp/ps1-estrategia.md` (pesquisa de 17/12/2026), `recomp/guia-recomp-com-claude.md` e os dois projetos (`ps1-metal-slug1/`, título A; `ps1-police-chases/`, título B).
+Fontes: `recomp/ps1-boilerplate/docs/referencia/ps1-estrategia.md` (pesquisa de 17/12/2026), `recomp/guia-recomp-com-claude.md` e os dois projetos (`ps1-metal-slug1/`, título A; `ps1-police-chases/`, título B).
 
 ## Decisão: psxrecomp
 | | psxrecomp (RetroPortingToolKit) | RecompOne | PS1Recomp |

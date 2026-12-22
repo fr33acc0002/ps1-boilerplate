@@ -1,6 +1,6 @@
 # 04. Depuração: método, ferramentas e crashes já resolvidos
 
-Base: `ps1-metal-slug1/title-a/docs/crash-fix-summary.md`, `bugfix-*.md` dos dois projetos e `ps1-licoes-recompilacao-estatica.md` §1, §3 e §4.
+Base: `ps1-metal-slug1/title-a/docs/crash-fix-summary.md`, `bugfix-*.md` dos dois projetos e `referencia/ps1-licoes-recompilacao-estatica.md` §1, §3 e §4.
 
 ## Método (o que funcionou)
 1. **Ler antes de supor:** `psx_last_run_report.json` (motivo, PC, instrução, bloco) e o fim do log.
