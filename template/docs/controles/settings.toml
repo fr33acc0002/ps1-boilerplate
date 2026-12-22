@@ -1,0 +1,5 @@
+[video]
+render_thread = true
+
+[audio]
+volume = 10

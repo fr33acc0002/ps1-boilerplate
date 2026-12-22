@@ -1,0 +1,27 @@
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -11399,14 +11399,20 @@
+                 SDL_SetWindowTitle(sdl_window, title);
+             }
+             if (!g_headless) {
++                /* Frametime next to the rate: the window mean (1000/fps) and
++                 * the worst host present interval over the same 1 s window. */
++                PsxPresentCadence ft{};
++                psx_video_telemetry_cadence(1000, 0, &ft);
++                const double mean_ms = fps > 0.0 ? 1000.0 / fps : 0.0;
++                const double worst_ms = (double)ft.max_us / 1000.0;
+                 char osd[96];
+                 if (display_fps > 0.0) {
+                     snprintf(osd, sizeof(osd),
+-                             "Game %.0f FPS  %.2fx | Display %.0f FPS",
+-                             fps, speed, display_fps);
++                             "Game %.0f FPS %.1f ms (max %.0f)  %.2fx | Display %.0f FPS",
++                             fps, mean_ms, worst_ms, speed, display_fps);
+                 } else {
+-                    snprintf(osd, sizeof(osd), "Game %.0f FPS  %.2fx",
+-                             fps, speed);
++                    snprintf(osd, sizeof(osd), "Game %.0f FPS %.1f ms (max %.0f)  %.2fx",
++                             fps, mean_ms, worst_ms, speed);
+                 }
+                 host_osd_set_status(osd);
+             }

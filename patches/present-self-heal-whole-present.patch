@@ -1,0 +1,90 @@
+--- a/runtime/src/gpu_gl_renderer.c	2026-12-21 18:11:05.519463343 -0300
++++ b/runtime/src/gpu_gl_renderer.c	2026-12-21 18:11:05.520860432 -0300
+@@ -456,6 +456,14 @@
+ /* GL_VENDOR names NVIDIA (captured at context creation). */
+ static int s_vendor_nvidia = 0;
+ static int           s_swap_interval = 1; /* SDL_GL swap interval (vsync mode) */
++/* Start of the current present on this thread (0: none open). Under XWayland
++ * with vsync on (Mesa DRI3), a hidden window gets its Presents completed at
++ * ~1 Hz and the wait happens at the first draw into the window back buffer,
++ * before the swap: the swap itself returns quickly. Timing from the present
++ * entry point to the end of the swap lets the self-heal see that block too. */
++static _Thread_local Uint64 s_present_t0;
++static void present_begin(void) { s_present_t0 = SDL_GetPerformanceCounter(); }
++
+ 
+ /* ---- render thread ([video] render_thread, docs/RENDER_THREAD.md) --------
+  * While s_rth_on, the render thread owns the GL context and replays the
+@@ -7145,6 +7153,7 @@
+                          uint64_t guest_frame, uint64_t guest_epoch,
+                          uint64_t stream_generation, int stream_lba, int delivered_lba,
+                          uint32_t decode_serial) {
++    present_begin();
+     GL_RT_SYNC("present");
+     const uint32_t cpu_shutter = s_cpu_wide_shutter;
+     const int cpu_shutter_reveal = s_cpu_wide_shutter_reveal;
+@@ -7259,6 +7268,7 @@
+ }
+ 
+ void gl_renderer_present_blank(void) {
++    present_begin();
+     GL_RT_SYNC("present_blank");
+     if (!s_ctx) return;
+     int ww = 0, wh = 0; SDL_GL_GetDrawableSize(s_win, &ww, &wh);
+@@ -9884,13 +9894,15 @@
+ 
+ static void gl_window_swap(void) {
+     const Uint64 swap_t0 = SDL_GetPerformanceCounter();
++    const Uint64 present_t0 = s_present_t0 ? s_present_t0 : swap_t0;
++    s_present_t0 = 0;
+ #if defined(PSX_SDL3)
+     psx_video_telemetry_present(SDL_GL_SwapWindow(s_win) ? 1 : 0);
+ #else
+     SDL_GL_SwapWindow(s_win);
+     psx_video_telemetry_present(-1); // SDL2 exposes no swap result.
+ #endif
+-    gl_swap_self_heal(swap_t0);
++    gl_swap_self_heal(present_t0);
+     if (s_swap_timing < 0) {
+         const char *env = getenv("PSX_PRESENT_TIMING");
+         s_swap_timing = env && env[0] == '1';
+@@ -10883,6 +10895,7 @@
+ }
+ 
+ int gl_renderer_present_hold_last(void) {
++    present_begin();
+     return present_held(NULL, 0);
+ }
+ 
+@@ -11573,6 +11586,7 @@
+ 
+ void gl_renderer_present_vram(int disp_x, int disp_y, int w, int h, int linear,
+                               int force_4_3) {
++    present_begin();
+     /* The 15-bit display path bypasses gl_renderer_present(). A skipped movie
+      * must not leave its HD source frame active while regular VRAM presents. */
+     gpu_fmv_hd_reset_tracking();
+@@ -11582,6 +11596,7 @@
+ 
+ int gl_renderer_present_wide_fbo_shutter(int disp_x, int disp_y, int disp_h, int linear,
+                                          uint32_t shutter_open_q16) {
++    present_begin();
+     gpu_fmv_hd_reset_tracking();
+     int r = present_wide_fbo_impl(disp_x, disp_y, disp_h, linear,
+                                   ws_shutter_clamp(shutter_open_q16));
+@@ -11591,6 +11606,7 @@
+ 
+ int gl_renderer_present_wide_transition(int x, int y, int h, int linear,
+                                         uint32_t shutter, const PSXModWideTransition *fx) {
++    present_begin();
+     GL_RT_SYNC("wide_transition");
+     if (s_hold_kind != HOLD_DRAWABLE || !transition_ready())
+         return gl_renderer_present_wide_fbo_shutter(x, y, h, linear, shutter);
+@@ -11601,6 +11617,7 @@
+ }
+ 
+ int gl_renderer_present_wide_fbo(int disp_x, int disp_y, int disp_h, int linear) {
++    present_begin();
+     return gl_renderer_present_wide_fbo_shutter(disp_x, disp_y, disp_h, linear,
+                                                 WS_SHUTTER_OPEN_FULL);
+ }

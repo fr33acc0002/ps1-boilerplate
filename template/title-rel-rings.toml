@@ -1,0 +1,4 @@
+[title]
+[build]
+release_tcp_debug = true
+release_diag_rings = true

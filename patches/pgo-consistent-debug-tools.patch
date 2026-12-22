@@ -1,0 +1,28 @@
+diff --git a/psxrecomp_cli.py b/psxrecomp_cli.py
+index ae362f89..794ad399 100755
+--- a/psxrecomp_cli.py
++++ b/psxrecomp_cli.py
+@@ -1924,6 +1924,9 @@ def run_pgo_train(
+ 
+     env = os.environ.copy()
+     env.setdefault("PSX_BIOS_HLE", "0")
++    # Debug-tools-off builds open the TCP server only on request; the train
++    # run needs it for the clean "quit" that flushes the profiles.
++    env["PSX_DEBUG_SERVER"] = "1"
+     env["LLVM_PROFILE_FILE"] = str(pgo_dir / "bpe-%p.profraw")
+     # Discard SDL output; SPU/CD still advance (profiles stay valid).
+     if mute_host_audio:
+@@ -2176,7 +2179,12 @@ def cmd_rebuild(args: argparse.Namespace, progress: ProgressReporter) -> int:
+                 project_root,
+                 build_dir,
+                 pgo="generate",
+-                extra=cmake_extra + user_extra + ["-DPSX_DEBUG_TOOLS=ON"],
++                # Same configuration as the "use" build below: PSX_DEBUG_TOOLS
++                # changes hot paths (PSX_NO_DEBUG_TOOLS in memory.c), so a
++                # profile recorded with it ON does not match an OFF build and
++                # GCC rejects it (coverage mismatch). The train run asks for
++                # the TCP server through PSX_DEBUG_SERVER instead.
++                extra=cmake_extra + ["-DPSX_DEBUG_TOOLS=OFF"] + user_extra,
+                 progress=progress,
+             )
+             _cmake_build(build_dir, target, progress)

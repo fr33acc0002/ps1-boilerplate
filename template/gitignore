@@ -1,0 +1,31 @@
+build/
+disc/
+saves/
+*.mcr
+
+# Binarios e caches derivados do disco
+*.so
+*.ranges
+*.o
+*.a
+*.bin
+*.cue
+*.iso
+*.img
+*.chd
+*.mcd
+*.psxrpl
+bios/*.BIN
+bios/*.bin
+
+# Saidas de execucao e diagnostico
+*.log
+psx_freeze_dump_*.json
+psx_last_run_report.json
+diagnostics/
+__pycache__/
+*.pyc
+.venv/
+
+# Capturas de tela do jogo comercial (nao publicar)
+docs/evidencias/

@@ -1,0 +1,20 @@
+diff --git a/runtime/runtime.cmake b/runtime/runtime.cmake
+index e23404ac..d7d1c7f2 100644
+--- a/runtime/runtime.cmake
++++ b/runtime/runtime.cmake
+@@ -2013,10 +2013,13 @@ function(psxrecomp_add_runtime_target target)
+             # those as a completed training run, so no llvm-profdata merge is
+             # required for this branch.
+             if(PSX_PGO STREQUAL "generate")
++                # The runtime is multithreaded (emulation, render, audio):
++                # non-atomic counters race and GCC rejects the profile as
++                # corrupted ("inconsistent with basic-block counts").
+                 target_compile_options(${target} PRIVATE
+-                    "-fprofile-generate=${_psx_pgo_dir}")
++                    "-fprofile-generate=${_psx_pgo_dir}" -fprofile-update=atomic)
+                 target_link_options(${target} PRIVATE
+-                    "-fprofile-generate=${_psx_pgo_dir}")
++                    "-fprofile-generate=${_psx_pgo_dir}" -fprofile-update=atomic)
+             else()
+                 target_compile_options(${target} PRIVATE
+                     "-fprofile-use=${_psx_pgo_dir}"
