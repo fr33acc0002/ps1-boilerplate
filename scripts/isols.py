@@ -93,4 +93,5 @@ def main():
             cnt[k] = cnt.get(k, 0) + 1
         print(cnt)
 
-main()
+if __name__ == "__main__":
+    main()

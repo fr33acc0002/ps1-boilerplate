@@ -1,6 +1,6 @@
 # Ambiente 3: máquina nova com Linux e Windows
 
-Estratégia para quando a máquina nova tem (ou terá) **os dois sistemas**, seja em dual boot, seja Windows com WSL. O psxrecomp suporta Windows oficialmente (é o alvo de desenvolvimento do autor: `psxrecomp/README.md`, `docs/BUILDING.md`, `docs/GETTING_STARTED.md`, `docs/WINDOWS_TOOLCHAIN_TRAPS.md`). Mas **todo o nosso conhecimento (títulos A e B, patches, scripts) foi validado só no Linux**.
+Estratégia para quando a máquina nova tem (ou terá) **os dois sistemas**, seja em dual boot, seja Windows com WSL. O psxrecomp suporta Windows oficialmente (é o alvo de desenvolvimento do autor: `psxrecomp/README.md`, `docs/BUILDING.md`, `docs/GETTING_STARTED.md`, `docs/WINDOWS_TOOLCHAIN_TRAPS.md`). Mas **todo o nosso conhecimento dos títulos A e B veio do Linux**; o título C foi feito direto no Windows.
 
 ## Recomendação
 1. **Fazer o recomp no Linux** (ambiente 2: `2-nova-maquina-linux.md`). É onde os scripts, as medições e os patches funcionam.
@@ -26,12 +26,12 @@ Armadilhas (`psxrecomp/docs/WINDOWS_TOOLCHAIN_TRAPS.md`): pôr o `bin` do toolch
 | Item | Por quê | Alternativa |
 |---|---|---|
 | `setup-ambiente.sh`, `env.sh`, sysroot | apt/dpkg, caminhos POSIX | toolchain ZIP ou MSYS2 |
-| `novo-projeto.sh`, `jogar.sh`, `build-final.sh`, `rodada.sh` | bash + caminhos Linux | rodar no Git Bash/MSYS2 ajustando caminhos, ou `tools\new_project_layout\setup_project.ps1` do framework |
+| `novo-projeto.sh`, `jogar.sh`, `build-final.sh`, `rodada.sh` | bash + caminhos Linux | rodar no Git Bash/MSYS2 ajustando caminhos; o `setup_project.ps1` citado na doc do framework não existe no `a4243da5`, usar `tools/title.py` |
 | `stall.gdb`, `stall_capture.py` (SIGUSR2, ptrace) | sinais POSIX | depurador do Visual Studio/WinDbg |
 | `repro_hidden.py` e o patch 9c | problema específico do XWayland | patch inofensivo, mas o motivo não existe no Windows |
 | Patches de núcleo | testados só com gcc/Linux | aplicar e **verificar** no Windows antes de confiar; os de PGO (`pgo-*`) supõem gcc (MinGW ok; MSVC usa outro PGO) |
 | PGO/LTO | receitas gcc | MinGW gcc: mesmas flags; clang: `-fprofile-instr-generate`/`llvm-profdata`; MSVC: `/GL` + `/LTCG:PGI` |
-| `psxtcp.py`, `bench.py`, `nav.py`, `isols.py`, `pgo_train_real.py` | Python puro + TCP | devem funcionar (`py -3`); não testado |
+| `psxtcp.py`, `bench.py`, `nav.py`, `isols.py`, `pgo_train_real.py` | Python puro + TCP | `isols.py` testado no Windows; `psxtcp.py` precisa de ajustes e os demais dependem dele (`4-maquina-windows-atual.md`) |
 
 ## WSL2 (Windows com Linux dentro)
 Possível: o ambiente 2 dentro do WSL2 (Ubuntu 24.04) e o jogo pela WSLg. Mas: GPU via camada de tradução (desempenho de render pior), e o disco do Windows montado em `/mnt/c` é lento para build. Medidas de fps no WSL **não** comparam com Linux nativo. Bom para compilar, ruim para medir.
@@ -40,7 +40,7 @@ Possível: o ambiente 2 dentro do WSL2 (Ubuntu 24.04) e o jogo pela WSLg. Mas: G
 1. Linux: ambiente 2, projeto novo, até o build final LTO+PGO e 15 min sem crash.
 2. Commit do repositório do título (sem disco, sem BIOS, sem cache).
 3. Windows: clonar o mesmo repositório, toolchain ZIP, build `quick`, cache AOT compilado lá, jogar.
-4. Registrar no `../08-lacunas.md` o que funcionou no Windows (hoje: nada testado).
+4. Registrar no `../08-lacunas.md` o que funcionou no Windows (o título C já rodou lá).
 
 ## Estado
-Nenhum passo do Windows foi executado por nós; as instruções vêm da documentação do framework (`a4243da5`). Tratar como plano, não como receita testada.
+Avaliação da máquina Windows atual em `4-maquina-windows-atual.md` (22/12/2026). O build, os 6 patches e o cache AOT funcionaram no Windows com o título C: usar `../build-recipe-windows.md`. O que este arquivo diz sobre MSYS2, Visual Studio, WSL2 e PGO continua sendo plano, não receita testada.

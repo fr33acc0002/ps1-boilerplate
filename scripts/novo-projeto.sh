@@ -1,7 +1,7 @@
 #!/bin/bash
 # Cria um projeto PS1 novo a partir do boilerplate.
 # Uso: novo-projeto.sh <nome-generico> <caminho do .cue>     ex.: novo-projeto.sh title-c "/.../jogo.cue"
-# Cria recomp/ps1-<nome>/ com template + scripts e title-<x>/ com o psxrecomp fixado em a4243da5 e os 5 patches.
+# Cria recomp/ps1-<nome>/ com template + scripts e title-<x>/ com o psxrecomp fixado em a4243da5 e os 7 patches.
 # NÃO roda o title.py add (faça depois de ler o disco: docs/02-fluxo-de-construcao.md §1-2).
 set -e
 NOME=$1; CUE=$2
@@ -28,7 +28,7 @@ git init -q
 git submodule add -q https://github.com/RetroPortingToolKit/psxrecomp.git psxrecomp
 git -C psxrecomp checkout -q a4243da598516bf9db6447cab104d4cf5555e95e
 git add psxrecomp .gitignore
-for p in runtime-crash-fixes fps-osd-frametime pgo-consistent-debug-tools pgo-atomic-counters present-self-heal-whole-present; do
+for p in runtime-crash-fixes fps-osd-frametime pgo-consistent-debug-tools pgo-atomic-counters present-self-heal-whole-present gpu-draw-pacing aot-extent-duplicate-name; do
   git -C psxrecomp apply --check "$PWD/docs/patches/$p.patch" && git -C psxrecomp apply "$PWD/docs/patches/$p.patch" && echo "patch OK: $p"
 done
 echo

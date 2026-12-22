@@ -29,7 +29,11 @@ Base: `ps1-metal-slug1/title-a/docs/crash-fix-summary.md`, `bugfix-*.md` dos doi
 | `fmv_state` | MDEC/XA ativos |
 | `host_profile` | amostrador de CPU embutido |
 | `press`, `set_input`, `clear_input` | controle por script (botões ativos em baixo, `07-controles.md`) |
-| `quit` | fecha de forma limpa (grava os `.gcda` do PGO) |
+| `quit` | fecha de forma limpa (grava os `.gcda` do PGO). Pode responder `emu busy or frozen` e fechar mesmo assim |
+| `dma_hold_stats` | listas enviadas à GPU; `native_lists` tem de ser 0 com o patch 6 |
+| `vram_peek` | confere textura e paleta na VRAM |
+| `fntrace_arm` | rastreia uma função; o parâmetro é `target`, não `addr` |
+| `overlay_native_off` | desliga o código nativo dos overlays, para separar bug do AOT de bug do núcleo |
 
 ## Crashes resolvidos (patch `runtime-crash-fixes.patch`; valem para qualquer jogo)
 ### `FATAL: dispatch recursion guard tripped` (título A, ~1 min de jogo)
@@ -49,6 +53,13 @@ Base: `ps1-metal-slug1/title-a/docs/crash-fix-summary.md`, `bugfix-*.md` dos doi
 - **Reprodução:** `scripts/repro_hidden.py` (minimiza com `xdotool`).
 - **Correção:** `present-self-heal-whole-present.patch`. O self-heal mede da entrada da apresentação até o fim da troca; com três apresentações acima de 250 ms, desliga o vsync do driver. Resultado: 1,0 → ~36 q/s com a janela oculta. Contorno sem o patch: `PSX_VSYNC=0`.
 - **Lição:** o primeiro ponto cronometrado (a pilha capturada) não bastou. O bloqueio muda de lugar conforme o tipo de quadro (vídeo × jogo); a medida tem de cobrir o trecho inteiro.
+
+### Texto que some em menus (título C, patch `gpu-draw-pacing.patch`)
+- **Sintoma:** pausa com moldura e sem as opções; outros textos e setas também faltavam.
+- **Causa:** o jogo encadeia pacotes no fim de uma lista que já enviou à GPU. No console dá tempo, porque a GPU ainda está pintando. O núcleo lia a lista inteira no envio.
+- **Correção:** a leitura da lista espera o tempo de pintura de cada nó, e a CPU continua rodando.
+- **Como reconhecer:** os pacotes existem na RAM, com cor e posição certas, a textura está na VRAM, e nada aparece em nenhum dos dois framebuffers. Detalhes em `bugfix-lista-gpu-atrasada.md`.
+- **Lição:** 99% nativo e 60 fps não provam que a imagem está completa.
 
 ### PGO recusado pelo gcc (título B, issue #3)
 Ver `03-desempenho.md`, "Armadilhas do PGO".

@@ -17,8 +17,8 @@
 | Memory card | | |
 | Controles (analógico?) | | |
 
-## Builds (agrupados; ver ../ps1-boilerplate/docs/03-desempenho.md)
-1. `quick` (com os 5 patches já aplicados)
+## Builds (agrupados; ver ../ps1-boilerplate-v2/docs/03-desempenho.md)
+1. `quick` (com os 6 patches já aplicados)
 2. cache AOT `-O2` do motor (estimativa: ___ funções → ___ min)
 3. final: release sem anéis + LTO + PGO de partida real (`build-final.sh`)
 

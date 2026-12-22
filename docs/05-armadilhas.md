@@ -24,6 +24,12 @@
 - **Start pula um vídeo por vez:** logos e intro são vídeos separados.
 - **Controles (`keybinds.ini`)**: mudar só o `[player1]`. Os arquivos ficam em `build/<modo>/` e somem numa recompilação limpa; manter cópia em `docs/controles/`.
 
+- **Definição de compilação por arquivo pode não chegar ao código:** `dma.c` é incluído por `dma_media_jobs.c`. Usar definição do alvo e **conferir no binário** com um contador.
+- **`dma_gpu_ll.h` é copiado para a ferramenta dos overlays:** não mexer nele, para não invalidar o cache AOT.
+- **Save state é ligado ao renderizador:** o gravado com OpenGL falhou ao carregar no renderizador por software. O memory card não passa por isso.
+- **Modos trancados pelo jogo:** o teste automático só alcança o que está liberado; contar com um save de progresso.
+- **Windows:** cuidados em `build-recipe-windows.md`.
+
 ## Regras do usuário (valem em todo projeto)
 - Responder em português.
 - **Nomes sem marca registrada** em arquivos e pastas novos (`ps1-title-c/`, `title-c`, `bugfix-<causa>.md`).

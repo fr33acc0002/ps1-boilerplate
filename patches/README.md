@@ -1,10 +1,10 @@
 # Patches de núcleo do psxrecomp (base `a4243da5`)
 
-Genéricos (valem para qualquer jogo) e escritos nos projetos A e B. Não contêm nada do disco nem da BIOS. **Verificado em 22/12/2026:** aplicam-se limpos, nesta ordem, sobre um `a4243da5` limpo (`git worktree` + `git apply`).
+Genéricos (valem para qualquer jogo) e escritos nos projetos A, B e C. Não contêm nada do disco nem da BIOS. **Verificado em 22/12/2026:** aplicam-se limpos, nesta ordem, sobre um `a4243da5` limpo (`git worktree` + `git apply`).
 
 Aplicar **todos antes do primeiro build** (de `title-X/`):
 ```sh
-for p in runtime-crash-fixes fps-osd-frametime pgo-consistent-debug-tools pgo-atomic-counters present-self-heal-whole-present; do
+for p in runtime-crash-fixes fps-osd-frametime pgo-consistent-debug-tools pgo-atomic-counters present-self-heal-whole-present gpu-draw-pacing aot-extent-duplicate-name; do
   git -C psxrecomp apply --check "$PWD/../docs/patches/$p.patch" && git -C psxrecomp apply "$PWD/../docs/patches/$p.patch"; done
 ```
 Conferir: `git -C psxrecomp apply --check -R <patch>` não deve dar erro.
@@ -16,6 +16,8 @@ Conferir: `git -C psxrecomp apply --check -R <patch>` não deve dar erro.
 | 3 | `pgo-consistent-debug-tools.patch` | `psxrecomp_cli.py` | o treino PGO compila com `PSX_DEBUG_TOOLS=OFF`, como a otimização; o treino liga `PSX_DEBUG_SERVER=1` | título B, issue #3 |
 | 4 | `pgo-atomic-counters.patch` | `runtime/runtime.cmake` | `-fprofile-update=atomic` no PGO `generate` do gcc (runtime multithread) | título B, issue #3 |
 | 5 | `present-self-heal-whole-present.patch` | `runtime/src/gpu_gl_renderer.c` | o self-heal de vsync mede a apresentação inteira; com a janela oculta no XWayland, desliga o vsync em vez de travar a 1 q/s | título B, issue #4 |
+| 6 | `gpu-draw-pacing.patch` | `runtime/src/dma.c`, `gpu.c`, `runtime/include/gpu_draw_cost.h`, `cmake/psx_frame_submission.cmake`, testes | a lista da GPU espera o tempo de pintura e a CPU continua; itens encadeados depois do envio são desenhados. SHA-256 `da46f95bf20f8231a9280e6874bb567c26bb05ae9c6b6c0be047450ff0504f9c`. SCPH1001 não testada | título C, `docs/bugfix-lista-gpu-atrasada.md` |
+| 7 | `aot-extent-duplicate-name.patch` | `tools/aot_overlay_pipeline.py` | dois trechos do mesmo arquivo com o mesmo endereço e tamanho deixam de parar o `extract` com `Duplicate configured source`. SHA-256 `c7b4c58293966e5a…` | título D |
 
 SHA-256 (16 primeiros dígitos): crash-fixes `efa7f5804834a837`, fps `8cd7bd015b36d29b`, pgo-debug `819c84c775fa0bd0`, pgo-atomic `a4449b7dce273bf4`, present `a740a22630476733`.
 

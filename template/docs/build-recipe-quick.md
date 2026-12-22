@@ -1,6 +1,6 @@
 # Receita do build `quick` (AAAA-MM-DD)
 
-Como recriar do zero. Base: `../ps1-boilerplate/docs/02-fluxo-de-construcao.md`.
+Como recriar do zero. Base: `../ps1-boilerplate-v2/docs/02-fluxo-de-construcao.md`.
 
 | Parte | Onde fica | Versionado? |
 |---|---|---|

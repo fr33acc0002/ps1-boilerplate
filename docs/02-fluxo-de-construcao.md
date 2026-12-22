@@ -16,6 +16,7 @@ Estratégias completas: `ambiente/1-maquina-atual.md`, `ambiente/2-nova-maquina-
 - **Regra prática:** executável de boot pequeno, em endereço alto e com `LoadImage` nas strings é **carregador**; o motor é outro `.EXE`.
   - Título A: o carregador tinha 53 KB e 311 funções; o motor `0x80021200` tinha 8.509 funções.
   - Título B: o carregador estava em `0x80180000`, com 79 funções; o motor `0x80010000` tinha 3.197 funções.
+- **O motor pode não ser um `.EXE`** (título C): estava num arquivo de dados grande, sem cabeçalho, apontado por uma tabela `{setor, tamanho}` no executável de boot.
 - Nunca copiar conteúdo do disco para os docs, só metadados.
 
 ## 2. Projeto e submódulo fixado
@@ -31,7 +32,7 @@ python3 psxrecomp/tools/title.py add --project-root . --disc "<.cue>"    # gera 
 
 ## 3. Patches de núcleo, todos antes do primeiro build
 ```sh
-for p in runtime-crash-fixes fps-osd-frametime pgo-consistent-debug-tools pgo-atomic-counters present-self-heal-whole-present; do
+for p in runtime-crash-fixes fps-osd-frametime pgo-consistent-debug-tools pgo-atomic-counters present-self-heal-whole-present gpu-draw-pacing aot-extent-duplicate-name; do
   git -C psxrecomp apply --check "$PWD/../docs/patches/$p.patch" && git -C psxrecomp apply "$PWD/../docs/patches/$p.patch"; done
 ```
 Motivo: qualquer mudança no runtime depois do PGO invalida os perfis. Descrição de cada patch: `../patches/README.md`.
@@ -69,6 +70,16 @@ python3 psxrecomp/tools/compile_overlays.py --captures build/quick/engine_record
 - O `seeds=` do `extract` prevê o tempo: 8.509 funções levaram ~1 h; 3.197 levaram 45 min.
 - O cache depende do recompilador e do registro, não do runtime. Ele pode ser **copiado** para qualquer build (`quick`, `release`, PGO, LTO). Fragmentos `skipped` (auditoria do C gerado, delay-slot-identity) caem com segurança no interpretador.
 
+## 6b. Vários overlays por modo ou fase (título C)
+Quando o código fica em endereço fixo e sem compressão, dá para compilar tudo direto do disco, sem jogar cada modo antes.
+1. **Achar as imagens:** procurar no executável de boot a tabela do arquivo de dados (pares em ordem crescente que cabem no arquivo). Overlays trocados entre si carregam no **mesmo endereço**.
+2. **Conferir cada endereço:** contar quantos `jal` internos caem em início de função com a base suposta e repetir com a base deslocada em `0x1000`. A certa ganha com folga (motor do título C: 332 contra 3).
+3. **Recortar o motor** no endereço onde começam os overlays: o resto da imagem é só reserva e será sobrescrito.
+4. **Descrever** as imagens num JSON e gerar o perfil: `scripts/gerar_perfil_overlays.py`. Ele usa `fixed_address_extents`, `cross_image_call_roots` e `expected_records` igual ao número de imagens. A regra "só o motor" do passo 6 não vale aqui.
+5. **Excluir** demos de outros jogos que venham no disco.
+6. **`extract`** e depois **`scripts/compilar_overlays.py`** (6 processos, uma receita cada; escrito para o Windows). Título C: 15 de 15 em 255 s.
+7. **Medir em cada modo** (`scripts/medir_nativo.py`), não só no primeiro. O CRC dos primeiros bytes no endereço do overlay diz qual está carregado.
+
 ## 7. Validar
 | Verificação | Esperado |
 |---|---|
@@ -76,6 +87,8 @@ python3 psxrecomp/tools/compile_overlays.py --captures build/quick/engine_record
 | `{"cmd":"interp_ds_xfer"}` | `ok:true` (o patch de núcleo está no binário) |
 | `{"cmd":"fmv_state"}` | `mdec_decode_count` > 0 e `xa_stream_active` em jogos com vídeo |
 | linha `native=` no log ao fechar | ≈ 99,9% |
+| `{"cmd":"dma_hold_stats"}` | `native_lists: 0` (o patch `gpu-draw-pacing` está ativo) |
+| pausa, menus e telas de instrução | todos os textos aparecem |
 | `{"cmd":"perf"}`, `{"cmd":"vblank_rate"}` | fps real, percentis e NTSC/PAL |
 
 ## 8. Fases de pronto

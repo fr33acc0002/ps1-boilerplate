@@ -1,5 +1,7 @@
 # 03. Desempenho: o que rende, o que não rende e como agrupar
 
+> **Antes de otimizar, medir o `quick`.** No título C (AMD 4700S + RX 6600) ele já segura 59,94 fps, com p99 de 17,9 a 19 ms, e nada deste documento foi necessário. As medições param no limite do jogo, então não mostram a folga. A receita abaixo é para máquina fraca ou jogo que fica abaixo do alvo.
+
 Base: `ps1-police-chases/docs/performance/` (frentes 01–11, de 21/12/2026) e `ps1-metal-slug1/title-a/docs/PERFORMANCE_DIAGNOSIS.md` / `optimize.md`. Máquina: i5-8265U (15 W compartilhados com a GPU), Ubuntu 24.04, GNOME no Wayland (a SDL3 roda via XWayland).
 
 ## Resultado do título B: de 25–29 para ~57 q/s em jogo (~96% de 60)

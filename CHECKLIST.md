@@ -11,22 +11,25 @@ Marcar à medida que avança. Detalhes em `docs/02-fluxo-de-construcao.md` e `do
 ## Etapa 1: planejamento (sem compilar)
 - [ ] `isols.py`: SYSTEM.CNF, serial, boot, `t_addr`, entry, arquivos grandes.
 - [ ] Carregador ou motor? Motor real identificado (arquivo, endereço, nº de funções).
+- [ ] Overlays trocados por modo ou fase? Localizar a tabela e conferir os endereços (`docs/02-fluxo-de-construcao.md` §6b).
 - [ ] Riscos: FMV, XA/CD-DA, modo de vídeo, streaming, memory card, controles.
 - [ ] `PLANO.md`, `FEASIBILITY.md`, `DEVLOG.md`, `ISSUES.md` criados. **Esperar a aprovação do usuário.**
 
 ## Etapa 2: de pé
-- [ ] `scripts/novo-projeto.sh <nome> <.cue>` (submódulo `a4243da5` + 5 patches).
+- [ ] `scripts/novo-projeto.sh <nome> <.cue>` (submódulo `a4243da5` + 7 patches). No Windows: `docs/build-recipe-windows.md`.
 - [ ] `title.py add`, depois preencher `EXE`/`CUE` em `config.sh`.
 - [ ] `title.py build --mode quick --jobs 2 --cmake-arg=-DCMAKE_BUILD_TYPE=RelWithDebInfo`.
 - [ ] `./instalar-controles.sh quick` (teclas, volume +/- e volume inicial 10%). Testar com o teclado real; anotar a tecla de confirmação do menu.
 - [ ] Boot até o menu (fase a). `dispatch_stats`: fração nativa.
-- [ ] `aot/overlays.json` só com o motor → `extract` → `engine_record.json`.
+- [ ] `aot/overlays.json` só com o motor (ou motor + overlays, §6b) → `extract` → `engine_record.json`.
 - [ ] `compile_overlays.py` com `-O2` e 6 jobs, em segundo plano (status a cada 3 min).
 - [ ] Validação: `overlay_loader_status`, `interp_ds_xfer`, `fmv_state`, `native=` ≈ 99,9%.
+- [ ] `dma_hold_stats`: `native_lists: 0` (o patch 6 está no binário).
+- [ ] Menu de **pausa** com todos os textos; salvar, fechar, reabrir e carregar.
 - [ ] Fases b, c e d. Cada bug vira um `bugfix-<causa>.md`.
 - [ ] `build-recipe-quick.md` escrito assim que o build ficar bom.
 
-## Etapa 3: desempenho (uma vez só)
+## Etapa 3: desempenho (uma vez só; pular se o `quick` já segura o fps do jogo na máquina-alvo)
 - [ ] `nav.py` adaptado (larguras de tela, menu → partida, entrada do bench e do treino).
 - [ ] `bench.py quick` funciona (S1, S2, % nativo).
 - [ ] `build-final.sh` (release sem anéis + LTO + PGO de partida real), em segundo plano com status a cada 3 min.
@@ -35,6 +38,6 @@ Marcar à medida que avança. Detalhes em `docs/02-fluxo-de-construcao.md` e `do
 - [ ] `repro_hidden.py` confirma que a janela oculta não trava.
 
 ## Fechamento
-- [ ] Lições novas em `recomp/ps1-licoes-recompilacao-estatica.md` e, se forem gerais, em `ps1-boilerplate/docs/`.
+- [ ] Lições novas em `recomp/ps1-licoes-recompilacao-estatica.md` e, se forem gerais, em `ps1-boilerplate-v2/docs/`.
 - [ ] Lacunas de `docs/08-lacunas.md` resolvidas pelo projeto, atualizadas.
 - [ ] Cópias de controles, manifestos e scripts em `backup-build/`. Commit só se o usuário pedir.

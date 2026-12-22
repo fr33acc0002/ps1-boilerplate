@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build final de uma vez (título B: +~55% sobre o quick): release sem anéis + LTO + PGO de partida real.
-# Pré-requisitos: os 5 patches aplicados; build/quick/cache pronto; nav.py adaptado; BIOS retail local.
+# Pré-requisitos: os 6 patches aplicados; build/quick/cache pronto; nav.py adaptado; BIOS retail local.
 # Uso: . config.sh; ./build-final.sh [nome=rel-pgo-lto]   (~40 min; -j2; status a cada 3 min pelo Monitor)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)

@@ -44,12 +44,31 @@ O `build/` some numa recompilação limpa; se isso acontecer, copie de volta os 
 |---|---|---|
 | Título A (`ps1-metal-slug1/`) | `title-a/build/quick/keybinds.ini`, `config.ini` | `ps1-metal-slug1/title-a/docs/controles/` e `ps1-metal-slug1/docs/controles/` |
 | Título B (`ps1-police-chases/`) | `title-b/build/quick/keybinds.ini`, `config.ini`, `settings.toml` com volume 10% (21/12/2026) | `ps1-police-chases/docs/controles/` |
+| Título C (`ps1-title-c/`) | `title-c/build/quick/`: os três e `input.ini` (22/12/2026) | `ps1-title-c/template/docs/controles/` |
 
-Nos dois projetos, o volume ainda não foi testado com o teclado real.
+Nos títulos A e B, o volume ainda não foi testado com o teclado real.
+
+## Controle (gamepad) como alternativa ao teclado
+Pedido em 22/12/2026. O teclado continua valendo junto; `keybinds.ini` não muda. O mapa do controle fica em outro arquivo, `input.ini`, na pasta do executável (cópia em `template/docs/controles/`, reinstalada pelo `build-quick.ps1`).
+
+| Botão do PS1 | Controle padrão Xbox |
+|---|---|
+| Direcional | direcional ou analógico esquerdo |
+| X / Círculo / Quadrado / Triângulo | A / B / X / Y |
+| L1 / R1 | LB / RB |
+| L2 / R2 | LT / RT |
+| L3 / R3 | clique dos analógicos |
+| Start / Select | Menu (Start) / View (Back) |
+
+O núcleo entrega ao jogador 1 o primeiro controle conectado, ao abrir ou com o jogo aberto, e volta ao teclado se ele for desligado (`main.cpp`, "keyboard seat adopted controller"). Vale enquanto nenhum outro jogador tiver um controle atribuído e fora do jogo online.
+
+Conferido: o registro do jogo mostra o controle adotado no jogador 1. Falta o usuário conferir os botões na mão.
 
 ## Observações por jogo
 - **Título A:** no menu, a confirmação funcionou com Círculo (**D**). O Cross (**S**) não confirmou nos testes. Não foi verificado no manual.
 - **Título B:** no menu, a confirmação é o Cross (**S**). Na partida, segurar o Cross (**S**) acelera; as setas esquerda e direita viram o carro. Testado por script em 19/12/2026, antes deste mapeamento.
+
+- **Título C:** a confirmação no menu é o Cross (**S**) e o Triângulo (**W**) volta.
 
 ## Atalhos do runtime (padrão, não alterados)
 F5 salva rápido, Shift+F5 carrega, F7 abre o menu de savestate, F8 rebobina, F3 alterna o analógico, F10 ou Ctrl+L abre o menu.

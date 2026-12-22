@@ -1,15 +1,20 @@
 # 08. Lacunas: o que este boilerplate ainda não sabe
 
-Levantamento de 22/12/2026, depois de consolidar os títulos A e B e os `.md` de `recomp/`. Ordem: do que mais pode atrapalhar o próximo jogo ao que menos pode.
+Levantamento de 22/12/2026, depois de consolidar os títulos A, B e C e os `.md` de `recomp/`. Ordem: do que mais pode atrapalhar o próximo jogo ao que menos pode.
 
 ## Não verificado no próprio boilerplate
-1. **Os scripts generalizados não foram rodados de ponta a ponta.** `bench.py`, `pgo_train_real.py`, `build-final.sh`, `rodada.sh`, `stall_capture.py`, `repro_hidden.py` e `novo-projeto.sh` são versões refatoradas de scripts que funcionaram no título B. Passaram só na checagem de sintaxe; as máscaras de botões conferem com as do título B. O primeiro uso num jogo novo é o teste real. Os 5 patches **foram** verificados num `a4243da5` limpo.
+1. **Os scripts generalizados não foram rodados de ponta a ponta.** `bench.py`, `pgo_train_real.py`, `build-final.sh`, `rodada.sh`, `stall_capture.py`, `repro_hidden.py` e `novo-projeto.sh` são versões refatoradas de scripts que funcionaram no título B. Passaram só na checagem de sintaxe; as máscaras de botões conferem com as do título B. O primeiro uso num jogo novo é o teste real. Os 7 patches **foram** verificados num `a4243da5` limpo. Os modelos de `scripts/windows/` só tiveram a sintaxe conferida.
 
-## Casos de jogo nunca exercitados (dois títulos são pouca amostra)
-2. **Motor com vários overlays por fase** (cada fase ou modo carrega outro `.EXE`/`.BIN` de código). Nos dois títulos havia um só motor. Falta um fluxo para acumular registros jogando (gravar `generic.json` de várias fases) e recompilar o cache incrementalmente.
-3. **Motor no próprio executável de boot.** Nesse caso as chamadas nativas diretas (`PSX_NATIVE_STATIC_CALLS`) **se aplicariam**; não medidas.
-4. **Áudio CD-DA (faixas de áudio), multidisco, PAL, controle analógico/DualShock (vibração), memory card entre sessões e compatibilidade de saves.** Nenhum foi testado de verdade.
+## Casos de jogo nunca exercitados (três títulos são pouca amostra)
+2. **Overlays comprimidos ou em endereço variável.** O caso simples (endereço fixo, sem compressão) foi resolvido no título C: `02-fluxo-de-construcao.md` §6b. Falta um fluxo para acumular registros jogando (gravar `generic.json` de várias fases) e recompilar o cache incrementalmente.
+3. **Motor no próprio executável de boot.** Visto no título D: funciona, e o `medir_nativo.py` mostra 0% porque só conta módulos; usar `dispatch_stats` e `dirty_ram_stats`. Nesse caso as chamadas nativas diretas (`PSX_NATIVE_STATIC_CALLS`) **se aplicariam**; não medidas.
+4. **Áudio CD-DA:** no título D as faixas pedidas estão certas e há som, sem falhas em 16 min (medido; falta ouvir). **Multidisco, PAL, vibração e multitap.** Nenhum foi testado de verdade. **Resolvido no título C:** memory card entre sessões (salvar, fechar, reabrir, carregar). O controle padrão Xbox é reconhecido junto com o teclado; botões não conferidos um a um.
 5. **Jogos com timing sensível** (ritmo, luz de arma, entrada por quadro). O título B mostrou que a intro segue o relógio real; o efeito disso na jogabilidade não foi estudado.
+
+## Patch `gpu-draw-pacing` (novo)
+- Validado em **um** jogo, no Windows, com OpenBIOS. **Não testado:** títulos A e B, Linux/gcc e BIOS SCPH-1001, que reescreve pacotes logo após o envio.
+- Os custos de pintura são aproximados e formam um limite inferior. Só o teste `test_dma_gpu_list_cpu_hold.py` foi rodado; a suíte completa do psxrecomp, não.
+- Num projeto que já funcione com os 5 patches, medir antes e depois de acrescentar este.
 
 ## Desempenho
 6. **O título A nunca recebeu o tratamento de desempenho** (release, PGO, LTO). Não se sabe se o ganho de ~+55% sobre o `quick` se repete num jogo 2D.
@@ -24,7 +29,7 @@ Levantamento de 22/12/2026, depois de consolidar os títulos A e B e os `.md` de
 13. **O modo `release` depende da BIOS retail SCPH-1001.** Sem ela, o melhor caminho é `quick` + LTO + PGO sem o release, que não foi medido.
 14. **O build `debug` do título B nunca foi criado**, e os comandos `ramread_*` só existem nele: pouco exercitados.
 15. **Bugs abertos que podem reaparecer:** replay não gravado com SIGTERM (B #2), sprites embaralhados (A #11), `screenshot` devolvendo quadro azul vazio.
-16. **Tudo só nesta máquina** (Linux, i5-8265U, Wayland/XWayland). Windows, outra GPU ou Wayland nativo da SDL não foram testados.
+16. **Duas máquinas até agora:** Linux (i5-8265U, Wayland/XWayland, títulos A e B) e Windows (AMD 4700S + RX 6600, título C). Outra GPU e Wayland nativo da SDL não foram testados.
 
 ## Fora do escopo até agora
 17. **Fase de enhancements** (widescreen, resolução interna maior, mods, tradução, `docs/ENHANCEMENTS.md` do framework): nada explorado.
@@ -33,4 +38,4 @@ Levantamento de 22/12/2026, depois de consolidar os títulos A e B e os `.md` de
 
 ## Ambiente em máquina nova (22/12/2026)
 - `scripts/setup-ambiente.sh` testado nesta máquina numa pasta temporária: 49 s, 182 MB, 47 pacotes `-dev` extraídos, 46 symlinks religados, pkg-config ok para x11/xext/xrandr/xcursor/xi/xtst/wayland/xkbcommon/alsa/udev/dbus/egl/gl. **Não testado:** build `quick` completo com esse ambiente (o configure/compilação do SDL3 é o teste real) e máquina limpa / outra versão do Ubuntu.
-- Windows: nenhum passo executado; scripts bash/gdb do boilerplate não funcionam lá sem adaptação (`docs/ambiente/3-nova-maquina-linux-e-windows.md`).
+- Windows: `quick`, os 7 patches e o cache AOT com clang funcionam (`build-recipe-windows.md`). Em aberto: PGO/LTO, portar `psxtcp.py` (e o `bench.py`, que depende dele) e os `.sh`.

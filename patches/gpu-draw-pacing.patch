@@ -1,0 +1,485 @@
+diff --git a/cmake/psx_frame_submission.cmake b/cmake/psx_frame_submission.cmake
+index 9eec3f2..1022fbb 100644
+--- a/cmake/psx_frame_submission.cmake
++++ b/cmake/psx_frame_submission.cmake
+@@ -1,5 +1,6 @@
+ include_guard(GLOBAL)
+ option(PSX_NATIVE_FRAME_SUBMISSION "Submit ENHANCED GPU lists as one native operation" ON)
++option(PSX_GPU_DRAW_PACING "Linked-list DMA waits for the GPU draw time; the CPU runs meanwhile. Replaces native list submission" ON)
+ 
+ function(psxrecomp_frame_submission target)
+     get_target_property(_profile ${target} PSX_EXECUTION_PROFILE)
+@@ -11,6 +12,12 @@ function(psxrecomp_frame_submission target)
+     # Both paths share the GPU command implementations. The selected native
+     # list service and its build selection still belong in simulation identity.
+     get_target_property(_sources ${target} SOURCES)
++    set(_pacing 0)
++    if(PSX_GPU_DRAW_PACING)
++        set(_pacing 1)
++    endif()
++    # dma.c may be compiled through a wrapper TU, so the switch is target-wide.
++    target_compile_definitions(${target} PRIVATE PSX_GPU_DRAW_PACING=${_pacing})
+     set(_common "")
+     set(_gpu "")
+     foreach(_source IN LISTS _sources)
+@@ -26,11 +33,12 @@ function(psxrecomp_frame_submission target)
+     endif()
+     set_property(TARGET ${target} PROPERTY SOURCES "${_common}")
+     psxrecomp_add_implementation(${target}
+-        NAME gpu-frame-submission CONTRACT native-list-${_native}-v1
++        NAME gpu-frame-submission CONTRACT native-list-${_native}-pacing-${_pacing}-v1
+         HLE_SOURCES "${_gpu}" LLE_SOURCES "${_gpu}"
+         CONTRACT_FILES "${PSXRECOMP_ROOT}/runtime/src/dma.c"
+                        "${PSXRECOMP_ROOT}/runtime/include/dma.h"
+                        "${PSXRECOMP_ROOT}/runtime/include/gpu.h"
++                       "${PSXRECOMP_ROOT}/runtime/include/gpu_draw_cost.h"
+                        "${PSXRECOMP_ROOT}/runtime/include/mod_memory.h"
+                        "${PSXRECOMP_ROOT}/runtime/include/psx_memory.h"
+                        "${PSXRECOMP_ROOT}/runtime/include/dma_host_draw.h"
+diff --git a/runtime/check_test_registration.cmake b/runtime/check_test_registration.cmake
+index 72cfba6..bb62edf 100644
+--- a/runtime/check_test_registration.cmake
++++ b/runtime/check_test_registration.cmake
+@@ -43,6 +43,7 @@ set(_PSXRECOMP_TESTREG_DIR "${CMAKE_CURRENT_LIST_DIR}")
+ # Every entry needs a reason. An entry with no reason is a silent orphan with
+ # extra steps, which is the thing this file exists to prevent.
+ set(PSXRECOMP_TESTS_NOT_REGISTERED
++    "test_dma_gpu_draw_pacing.c|compiled and run at O0/O2 by test_dma_gpu_list_cpu_hold.py, registered as gpu_native_dma_submission_test"
+     "test_dma_gpu_native_submission.c|compiled and run at O0/O2 by test_dma_gpu_list_cpu_hold.py, registered as gpu_native_dma_submission_test"
+     "test_overlay_posix.c|built and run by tests/run_overlay_posix_test.sh, which stages the dlopen fixture tree; that script is registered as overlay_posix_test on UNIX"
+     "test_break_guest_vector_report.c|run-report fixture compiled and run by tests/test_break_guest_vector_interp.py with traps.c and crash_trace.c; registered through break_guest_vector_interp_test"
+diff --git a/runtime/include/gpu_draw_cost.h b/runtime/include/gpu_draw_cost.h
+new file mode 100644
+index 0000000..acadf77
+--- /dev/null
++++ b/runtime/include/gpu_draw_cost.h
+@@ -0,0 +1,142 @@
++#ifndef PSXRECOMP_GPU_DRAW_COST_H
++#define PSXRECOMP_GPU_DRAW_COST_H
++
++/* Time the GPU needs to draw one complete GP0 packet, in half CPU clocks.
++ *
++ * The per-primitive and per-pixel charges are the approximate ones of the
++ * Beetle PSX (mednafen) software GPU, whose draw-time balance also gains two
++ * units per CPU clock. Texture-cache misses, CLUT loads and the interlace
++ * line skip are not charged, so the result is a lower bound. Integer only:
++ * every host computes the same guest timing. */
++
++#include <stdint.h>
++
++typedef struct {
++    int32_t left, top, right, bottom;   /* inclusive draw area */
++    int32_t offset_x, offset_y;
++    int mask_check;                     /* GP0(E6h) bit 1 */
++} GpuDrawCostEnv;
++
++static inline int32_t gpu_draw_cost_s11(uint32_t v) {
++    v &= 0x7FFu;
++    return (v & 0x400u) ? (int32_t)v - 0x800 : (int32_t)v;
++}
++
++typedef struct { int64_t x, y; } GpuDrawCostPoint;   /* 1/256 pixel */
++
++/* Pixels of a triangle inside the draw area: clip, then the shoelace sum. */
++static inline uint32_t gpu_draw_cost_triangle_pixels(const GpuDrawCostEnv *env,
++                                                     const int32_t x[3],
++                                                     const int32_t y[3]) {
++    GpuDrawCostPoint a[8], b[8];
++    int n = 3;
++    for (int i = 0; i < 3; ++i) {
++        const int32_t dx = x[i] - x[(i + 1) % 3], dy = y[i] - y[(i + 1) % 3];
++        if (dx >= 1024 || dx <= -1024 || dy >= 512 || dy <= -512) return 0;
++        a[i].x = ((int64_t)x[i] + env->offset_x) * 256;
++        a[i].y = ((int64_t)y[i] + env->offset_y) * 256;
++    }
++    const int64_t bound[4] = { (int64_t)env->left * 256, ((int64_t)env->right + 1) * 256,
++                               (int64_t)env->top * 256, ((int64_t)env->bottom + 1) * 256 };
++    for (int side = 0; side < 4 && n; ++side) {
++        int m = 0;
++        for (int i = 0; i < n; ++i) {
++            const GpuDrawCostPoint p = a[i], q = a[(i + 1) % n];
++            const int64_t pv = side < 2 ? p.x : p.y, qv = side < 2 ? q.x : q.y;
++            const int64_t lim = bound[side];
++            const int pin = (side & 1) ? pv <= lim : pv >= lim;
++            const int qin = (side & 1) ? qv <= lim : qv >= lim;
++            if (pin) b[m++] = p;
++            if (pin != qin) {
++                const int64_t num = lim - pv, den = qv - pv;
++                b[m].x = side < 2 ? lim : p.x + (q.x - p.x) * num / den;
++                b[m].y = side < 2 ? p.y + (q.y - p.y) * num / den : lim;
++                ++m;
++            }
++        }
++        n = m;
++        for (int i = 0; i < n; ++i) a[i] = b[i];
++    }
++    int64_t twice = 0;
++    for (int i = 0; i < n; ++i)
++        twice += a[i].x * a[(i + 1) % n].y - a[(i + 1) % n].x * a[i].y;
++    if (twice < 0) twice = -twice;
++    return (uint32_t)(twice / (2 * 256 * 256));
++}
++
++static inline uint32_t gpu_draw_cost_polygon(const GpuDrawCostEnv *env,
++                                             const uint32_t *words) {
++    const uint32_t op = words[0] >> 24;
++    const int quad = (op >> 3) & 1, textured = (op >> 2) & 1, shaded = (op >> 4) & 1;
++    const int blended = (op & 2u) || env->mask_check;
++    const uint32_t mode = shaded && textured ? 150u * 3u : shaded ? 96u * 3u
++                        : textured ? 60u * 3u : 0u;
++    const int stride = 1 + textured + shaded;
++    int32_t x[4], y[4];
++    for (int i = 0; i < 3 + quad; ++i) {
++        const uint32_t v = words[1 + i * stride];
++        x[i] = gpu_draw_cost_s11(v);
++        y[i] = gpu_draw_cost_s11(v >> 16);
++    }
++    uint32_t cost = 0;
++    for (int t = 0; t <= quad; ++t) {
++        const uint32_t px = gpu_draw_cost_triangle_pixels(env, x + t, y + t);
++        cost += (t ? 28u : 64u) + 18u + mode;
++        cost += shaded || textured ? px * 2u : blended ? px + (px + 1u) / 2u : px;
++    }
++    return cost;
++}
++
++static inline uint32_t gpu_draw_cost_rect(const GpuDrawCostEnv *env,
++                                          const uint32_t *words) {
++    const uint32_t op = words[0] >> 24;
++    const int textured = (op >> 2) & 1;
++    int32_t w, h;
++    switch ((op >> 3) & 3u) {
++        case 0: w = (int32_t)(words[2 + textured] & 0x3FFu);
++                h = (int32_t)((words[2 + textured] >> 16) & 0x1FFu); break;
++        case 1: w = h = 1; break;
++        case 2: w = h = 8; break;
++        default: w = h = 16; break;
++    }
++    int32_t x0 = gpu_draw_cost_s11(words[1]) + env->offset_x, x1 = x0 + w - 1;
++    int32_t y0 = gpu_draw_cost_s11(words[1] >> 16) + env->offset_y, y1 = y0 + h - 1;
++    if (x0 < env->left) x0 = env->left;
++    if (y0 < env->top) y0 = env->top;
++    if (x1 > env->right) x1 = env->right;
++    if (y1 > env->bottom) y1 = env->bottom;
++    if (x1 < x0 || y1 < y0) return 16u;
++    const uint32_t px = (uint32_t)(x1 - x0 + 1) * (uint32_t)(y1 - y0 + 1);
++    return 16u + px + ((op & 2u) || env->mask_check ? (px + 1u) / 2u : 0u);
++}
++
++/* `words` is a whole fixed-length packet. Polylines and CPU<->VRAM transfers
++ * are not fixed-length draws and cost nothing here. */
++static inline uint32_t gpu_draw_cost_half_clocks(const GpuDrawCostEnv *env,
++                                                 const uint32_t *words) {
++    const uint32_t op = words[0] >> 24;
++    if (op == 0x02u) {
++        const uint32_t w = ((words[2] & 0x3FFu) + 0xFu) & ~0xFu;
++        return 46u + ((words[2] >> 16) & 0x1FFu) * ((w >> 3) + 9u);
++    }
++    if (op >= 0x20u && op <= 0x3Fu) return gpu_draw_cost_polygon(env, words);
++    if (op >= 0x40u && op <= 0x5Fu) {
++        if (op & 8u) return 0;
++        const uint32_t v0 = words[1], v1 = words[(op & 0x10u) ? 3 : 2];
++        int32_t dx = gpu_draw_cost_s11(v1) - gpu_draw_cost_s11(v0);
++        int32_t dy = gpu_draw_cost_s11(v1 >> 16) - gpu_draw_cost_s11(v0 >> 16);
++        if (dx < 0) dx = -dx;
++        if (dy < 0) dy = -dy;
++        if (dx >= 1024 || dy >= 512) return 16u;
++        return 16u + 2u * (uint32_t)(dx > dy ? dx : dy);
++    }
++    if (op >= 0x60u && op <= 0x7Fu) return gpu_draw_cost_rect(env, words);
++    if (op >= 0x80u && op <= 0x9Fu) {
++        const uint32_t w = (((words[3] & 0xFFFFu) - 1u) & 0x3FFu) + 1u;
++        const uint32_t h = (((words[3] >> 16) - 1u) & 0x1FFu) + 1u;
++        return w * h * 2u;
++    }
++    return 0;
++}
++
++#endif
+diff --git a/runtime/src/dma.c b/runtime/src/dma.c
+index bc2e98c..2a11284 100644
+--- a/runtime/src/dma.c
++++ b/runtime/src/dma.c
+@@ -48,6 +48,12 @@
+ #define PSX_NATIVE_FRAME_SUBMISSION 0
+ #endif
+ 
++/* 1: a linked-list walk waits for the GPU to draw each node before it fetches
++ * the next one, and the CPU runs during that wait. */
++#ifndef PSX_GPU_DRAW_PACING
++#define PSX_GPU_DRAW_PACING 0
++#endif
++
+ /* Word-aligned main-RAM offset of a DMA address (MADR / stepped cursor)
+  * through the live geometry: retail folds to 2 MiB exactly as the DMAC's
+  * 0x1FFFFC decode does; the opt-in 8 MB map addresses its unique high pages. */
+@@ -847,6 +853,47 @@ static const DMAGPULinkedListOps gpu_ll_ops = {
+     gpu_ll_complete
+ };
+ 
++#if PSX_GPU_DRAW_PACING
++extern uint32_t gpu_take_draw_cycles(void);
++static int s_gpu_list_held;   /* the kicking store is still holding the CPU */
++
++/* The GPU is drawing: no list word moves until cycles_remaining runs out. */
++static int gpu_ll_waits_for_draw(void) {
++    return gpu_linked_list.active &&
++           gpu_linked_list.phase == DMA_GPU_LL_PHASE_HEADER &&
++           gpu_linked_list.cycles_remaining > 1u;
++}
++
++/* Advance the walk one word event at a time and add each node's draw time to
++ * the wait before the next header. The wait lives in cycles_remaining, so it
++ * is part of the saved state. Outside the kick's hold, up to 64 word clocks
++ * move in one service call and are charged to the following wait; one device
++ * service per word would only cost host time. */
++static void gpu_ll_advance_paced(uint32_t cycles) {
++    uint32_t borrowed = 0;
++    while (gpu_linked_list.active) {
++        const uint32_t step = dma_gpu_ll_cycles_to_event(&gpu_linked_list);
++        if (cycles >= step) {
++            cycles -= step;
++        } else if (!s_gpu_list_held && step == 1u && borrowed < 64u) {
++            borrowed++;
++        } else {
++            gpu_linked_list.cycles_remaining = step - cycles + borrowed;
++            return;
++        }
++        dma_gpu_ll_advance(&gpu_linked_list, step, &gpu_ll_ops, NULL);
++        if (gpu_linked_list.active &&
++            gpu_linked_list.phase == DMA_GPU_LL_PHASE_HEADER) {
++            const uint32_t draw = gpu_take_draw_cycles();
++            if (draw) {
++                gpu_linked_list.cycles_remaining += draw + borrowed;
++                borrowed = 0;
++            }
++        }
++    }
++}
++#endif
++
+ static void start_async_gpu_linked_list(void) {
+     if (gpu_linked_list.active) {
+         gpu_ot_stats.starts_dropped++;
+@@ -859,6 +906,9 @@ static void start_async_gpu_linked_list(void) {
+      * header and payload read at its consumption boundary. */
+     gpu_ws_prepass_linked_list(start_addr);
+     dma_gpu_ll_start(&gpu_linked_list, start_addr, 0x40000u);
++#if PSX_GPU_DRAW_PACING
++    (void)gpu_take_draw_cycles();   /* packets drawn before this list */
++#endif
+     gpu_timeline_note(GTL_LL_START, start_addr, 0);
+     event_ring_record_aux(EV_DMA_SCHED, 2u, channels[2].chcr);
+     gpu_ot_stats.starts++;
+@@ -872,7 +922,12 @@ static void start_async_gpu_linked_list(void) {
+  * rewrites a packet right after DrawOTag (the retail SCPH1001 intro re-copies
+  * its text packets from a template, clearing the link) cannot reach it before
+  * the walk does. A cyclic list still ends at the walker's node limit. The hold
+- * also ends if an advance moves no list word. */
++ * also ends if an advance moves no list word.
++ *
++ * DMA moves no data while the GPU is busy drawing, so with PSX_GPU_DRAW_PACING
++ * the hold ends at the first node that has to wait for the GPU. Guest code may
++ * rely on that: a game that links late packets into the tail of a list it has
++ * already kicked needs the walk to reach the tail after the CPU does. */
+ /* Always-on hold observability (dma_hold_stats / dma_hold_ring). Every held
+  * kick is recorded with its guest cost, its host wall time and whether it was
+  * made from inside an exception handler: a kick from an IRQ callback runs the
+@@ -1112,6 +1167,9 @@ static void hold_cpu_for_gpu_linked_list(void) {
+     const uint32_t words0 = gpu_linked_list.total_words;
+     uint32_t steps = 0;
+     PSX_HR_GPU_HOLD_BEGIN();
++#if PSX_GPU_DRAW_PACING
++    s_gpu_list_held = 1;
++#endif
+     while (gpu_linked_list.active && ((channels[2].chcr >> 24) & 1u) &&
+            channel_enabled(2) && gpu_linked_list.nodes_processed < 0x80000u) {
+         const uint32_t moved = gpu_linked_list.total_words;
+@@ -1124,7 +1182,13 @@ static void hold_cpu_for_gpu_linked_list(void) {
+         psx_devices_service_to_now_cause(PSX_HR_REQUEST_GPU_HOLD);
+         steps++;
+         if (gpu_linked_list.active && gpu_linked_list.total_words == moved) break;
++#if PSX_GPU_DRAW_PACING
++        if (gpu_ll_waits_for_draw()) break;
++#endif
+     }
++#if PSX_GPU_DRAW_PACING
++    s_gpu_list_held = 0;
++#endif
+     PSX_HR_GPU_HOLD_END();
+     record_gpu_hold(cyc0, host0, words0, steps);
+ }
+@@ -1349,7 +1413,7 @@ static void try_execute(int ch) {
+             if ((channels[2].chcr & 1u) != 0u &&
+                 ((channels[2].chcr >> 9) & 3u) == 2u) {
+ #if PSX_NATIVE_FRAME_SUBMISSION
+-                if (submit_native_gpu_linked_list()) break;
++                if (!PSX_GPU_DRAW_PACING && submit_native_gpu_linked_list()) break;
+ #endif
+                 start_async_gpu_linked_list();
+                 /* Render pass: devices never advance in frozen time, so walk
+@@ -1531,7 +1595,11 @@ void dma_advance(uint32_t cycles) {
+         g_dma_cur_madr = gpu_linked_list.current_addr;
+         g_dma_cur_bcr = channels[2].bcr;
+         g_dma_initiator_pc = s_dma_ch_initiator_pc[2];
++#if PSX_GPU_DRAW_PACING
++        gpu_ll_advance_paced(cycles);
++#else
+         dma_gpu_ll_advance(&gpu_linked_list, cycles, &gpu_ll_ops, NULL);
++#endif
+     }
+     DMAAsyncChannel *a = &cdrom_async;
+     if (dma_cdrom_transfer_active()) {
+diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c
+index f1c0698..2a419f9 100644
+--- a/runtime/src/gpu.c
++++ b/runtime/src/gpu.c
+@@ -23,6 +23,7 @@
+ #include "mod_memory.h"
+ #include "psx_memory.h"
+ #include "gpu_primitive_reject.h"
++#include "gpu_draw_cost.h"
+ #include "gpu_sw_renderer.h"
+ #include "gpu_vram_dirty.h"
+ #include "gpu_render.h"
+@@ -8358,8 +8359,26 @@ uint64_t gpu_ws_census_seq(void) { return ws_census_seq; }
+ /* Execute a fully-collected GP0 command */
+ static void gp0_dispatch_command(uint8_t opcode);
+ 
++/* Draw time owed for the packets executed since the last take, in half CPU
++ * clocks. The linked-list walk (dma.c) takes it after every node. */
++static uint32_t gp0_draw_cost;
++
++uint32_t gpu_take_draw_cycles(void) {
++    const uint32_t cycles = (gp0_draw_cost + 1u) / 2u;
++    gp0_draw_cost = 0;
++    return cycles;
++}
++
+ static void gp0_execute_command(void) {
+     uint8_t opcode = (gp0_cmd_buf[0] >> 24) & 0xFF;
++    {
++        const GpuDrawCostEnv env = {
++            (int32_t)draw_area_left, (int32_t)draw_area_top,
++            (int32_t)draw_area_right, (int32_t)draw_area_bottom,
++            draw_offset_x, draw_offset_y, check_mask_bit != 0
++        };
++        gp0_draw_cost += gpu_draw_cost_half_clocks(&env, gp0_cmd_buf);
++    }
+     gp0_opcode_count[opcode]++;
+     gp0_ring_record(gp0_cmd_buf, gp0_words_needed);
+     extern void ws_bg_phase_note(uint32_t op);
+diff --git a/runtime/tests/test_dma_gpu_draw_pacing.c b/runtime/tests/test_dma_gpu_draw_pacing.c
+new file mode 100644
+index 0000000..b8b38ed
+--- /dev/null
++++ b/runtime/tests/test_dma_gpu_draw_pacing.c
+@@ -0,0 +1,95 @@
++/* PSX_GPU_DRAW_PACING: a linked-list walk waits while the GPU draws, and the
++ * CPU runs during that wait.
++ *
++ *  - a list without draws keeps the contract of test_dma_gpu_list_cpu_hold.c:
++ *    the kicking store returns after the walk;
++ *  - a list with a draw returns at that node with the channel still busy, and a
++ *    packet linked into the list's tail afterwards is still drawn;
++ *  - the draw-time charge of known packets. */
++#define main cpu_hold_main
++#include "test_dma_gpu_list_cpu_hold.c"
++#undef main
++#include "gpu_draw_cost.h"
++
++#define DRAW_CYCLES 500u
++/* The seam charges for the one draw word of the scenario, 0x20xxxxxx. */
++uint32_t gpu_take_draw_cycles(void) {
++    static unsigned seen;
++    if (s_gp0_n < seen) seen = 0;
++    uint32_t cycles = 0;
++    for (; seen < s_gp0_n && seen < 64u; ++seen)
++        if ((s_gp0[seen] >> 24) == 0x20u) cycles += DRAW_CYCLES;
++    return cycles;
++}
++
++static void check_cost(void) {
++    GpuDrawCostEnv env = { 0, 0, 511, 239, 0, 0, 0 };
++    const uint32_t tri[4] = { 0x20FFFFFFu, 0x00000000u, 0x00000064u, 0x00640000u };
++    CHECK(gpu_draw_cost_half_clocks(&env, tri) == 82u + 5000u, "flat triangle %u",
++          gpu_draw_cost_half_clocks(&env, tri));
++    env.right = 49;     /* half of the width: 3/4 of the area */
++    CHECK(gpu_draw_cost_half_clocks(&env, tri) == 82u + 3750u, "clipped triangle %u",
++          gpu_draw_cost_half_clocks(&env, tri));
++    env.right = 511;
++    env.offset_y = 1000;
++    CHECK(gpu_draw_cost_half_clocks(&env, tri) == 82u, "triangle outside the area");
++    env.offset_y = 0;
++    const uint32_t quad[12] = { 0x3C000000u, 0, 0, 0, 0x0000000Au, 0, 0, 0x000A0000u, 0,
++                                0, 0x000A000Au, 0 };
++    CHECK(gpu_draw_cost_half_clocks(&env, quad) == 82u + 46u + 900u + 200u, "quad %u",
++          gpu_draw_cost_half_clocks(&env, quad));
++    const uint32_t rect[3] = { 0x62000000u, 0x00000000u, 0x000A000Au };
++    CHECK(gpu_draw_cost_half_clocks(&env, rect) == 16u + 150u, "blended rectangle");
++    const uint32_t fill[3] = { 0x02000000u, 0, 0x00F00200u };
++    CHECK(gpu_draw_cost_half_clocks(&env, fill) == 46u + 240u * 73u, "fill");
++    const uint32_t mode[1] = { 0xE1000000u };
++    CHECK(gpu_draw_cost_half_clocks(&env, mode) == 0u, "environment word");
++}
++
++int main(void) {
++    check_cost();
++
++    /* No draw in the list: nothing changes for a packet rewritten right after
++     * the kick. */
++    CHECK(!kick(0), "a list without draws was not held to its end");
++    CHECK(psx_cycle_count == 1000u + 6u, "undrawn list cost %u clocks",
++          (unsigned)(psx_cycle_count - 1000u));
++
++    /* A draws. The store returns at A with B and C still unread. */
++    dma_init();
++    s_gp0_n = 0;
++    psx_cycle_count = s_serviced_to = 1000u;
++    psx_next_service_cycle = UINT64_MAX;
++    build_list();
++    psx_write_word(NODE_A + 4u, 0x20000001u);
++    dma_write(0x1F8010F0u, 0x00000800u);
++    dma_write(0x1F8010A0u, NODE_A);
++    dma_write(0x1F8010A8u, 0x01000401u);
++    CHECK(dma_gpu_linked_list_active(), "the CPU was held through the GPU draw");
++    CHECK(dma_read(0x1F8010A8u) & 0x01000000u, "channel reported idle during the draw");
++    CHECK(s_gp0_n == 2u, "GPU received %u words before its draw", s_gp0_n);
++    CHECK(psx_cycle_count == 1003u, "hold cost %u clocks", (unsigned)(psx_cycle_count - 1000u));
++    CHECK(psx_next_service_cycle == 1003u + DRAW_CYCLES + 1u, "wait deadline %u",
++          (unsigned)(psx_next_service_cycle - 1000u));
++
++    /* The guest links a late packet D into the tail, as AddPrim does. */
++    #define NODE_D 0x00004000u
++    psx_write_word(NODE_D, (1u << 24) | END);
++    psx_write_word(NODE_D + 4u, 0xE5000004u);
++    psx_write_word(NODE_C, NODE_D);
++    psx_cycle_count += DRAW_CYCLES;
++    psx_devices_service_to_now();
++    CHECK(s_gp0_n == 2u, "the walk went on before the draw time was over");
++    finish_walk();
++    CHECK(!dma_gpu_linked_list_active(), "walk did not finish");
++    CHECK(!(dma_read(0x1F8010A8u) & 0x01000000u), "channel still busy");
++    CHECK(s_gp0_n == 4u && s_gp0[2] == 0x01000003u && s_gp0[3] == 0xE5000004u,
++          "late packet lost: %u words", s_gp0_n);
++
++    if (failures) {
++        fprintf(stderr, "%d check(s) failed\n", failures);
++        return 1;
++    }
++    puts("PASS: the walk waits for the GPU and the CPU runs meanwhile");
++    return 0;
++}
+diff --git a/runtime/tests/test_dma_gpu_list_cpu_hold.py b/runtime/tests/test_dma_gpu_list_cpu_hold.py
+index da8f53c..9b25978 100644
+--- a/runtime/tests/test_dma_gpu_list_cpu_hold.py
++++ b/runtime/tests/test_dma_gpu_list_cpu_hold.py
+@@ -23,4 +23,8 @@ if __name__ == '__main__':
+                           ['dma.c', 'dma_gpu_ll.c', 'gpu_timeline.c'],
+                           'test_dma_gpu_native_submission.c',
+                           defines=('PSX_NATIVE_FRAME_SUBMISSION=1', 'realloc=fixture_realloc'))
++            build_and_run(args.cc, here, here.parent, opt, Path(root),
++                          ['dma.c', 'dma_gpu_ll.c', 'gpu_timeline.c'],
++                          'test_dma_gpu_draw_pacing.c',
++                          defines=('PSX_GPU_DRAW_PACING=1',))
+     print('PASS: the GPU linked-list kick holds the CPU until the walk ends (O0/O2)')

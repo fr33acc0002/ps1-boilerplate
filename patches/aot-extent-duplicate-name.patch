@@ -1,0 +1,17 @@
+diff --git a/tools/aot_overlay_pipeline.py b/tools/aot_overlay_pipeline.py
+index 67478666..eb5a2688 100644
+--- a/tools/aot_overlay_pipeline.py
++++ b/tools/aot_overlay_pipeline.py
+@@ -319,6 +319,12 @@ def extent_sources(disc, spec):
+         name = f"{item['file'].upper()}@{address:08X}+{size:X}"
+         sources.append(dict(name=name, base=base, body=body, spec={**spec, **item},
+                             source_file=item['file'].upper(), source_offset=offset, aliases=[]))
++    # Two extents of one container can share load address and size (images that
++    # take turns in the same slot). Only then does the file offset join the name.
++    names = [source['name'] for source in sources]
++    for source, name in zip(sources, names):
++        if names.count(name) > 1:
++            source['name'] = f"{name}#{source['source_offset']:X}"
+     return sources
+ 
+ 
