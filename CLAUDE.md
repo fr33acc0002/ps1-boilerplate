@@ -1,20 +1,20 @@
-# CLAUDE.md (ps1-boilerplate-v2)
+# CLAUDE.md (ps1-boilerplate)
 
-Este arquivo orienta o Claude Code quando trabalha **dentro de `ps1-boilerplate-v2/`**. Complementa `../CLAUDE.md` (regras do usuário). Responder em português.
+Este arquivo orienta o Claude Code quando trabalha **dentro de `ps1-boilerplate/`**. Complementa `../CLAUDE.md` (regras do usuário). Responder em português.
 
 ## O que é esta pasta
-Base de conhecimento e modelo para recompilação estática de jogos de PS1 com o psxrecomp. Versão 2, de 22/12/2026: o original `../ps1-boilerplate/` mais o que veio do título C. Consolida o título A (`../ps1-metal-slug1/`), o título B (`../ps1-police-chases/`), o título C (`../ps1-title-c/`, Windows) e as notas da raiz (`docs/referencia/ps1-estrategia.md`, `../guia-recomp-com-claude.md`, `docs/referencia/ps1-licoes-recompilacao-estatica.md`, `docs/07-controles.md`, prompts). **Não é um projeto de jogo:** não há disco, build nem submódulo aqui.
+Base de conhecimento e modelo para recompilação estática de jogos de PS1 com o psxrecomp. Consolida o título A (`../ps1-metal-slug1/`), o título B (`../ps1-police-chases/`), os títulos C, D, E e F (`../ps1-title-<letra>/`, Windows) e as notas da raiz (`docs/referencia/ps1-estrategia.md`, `../guia-recomp-com-claude.md`, `docs/referencia/ps1-licoes-recompilacao-estatica.md`, `docs/07-controles.md`, prompts). **Não é um projeto de jogo:** não há disco, build nem submódulo aqui.
 
 - `README.md`: índice e resumo. `PROMPT.md`: prompt para um jogo novo. `CHECKLIST.md`: passo a passo.
-- `docs/01..08`: estratégia, fluxo, desempenho, depuração, armadilhas, casos, controles e lacunas. `docs/ambiente/`: preparar o ambiente (Linux original, Linux novo com `scripts/setup-ambiente.sh`, Linux + Windows, Windows em uso). **Nunca instalar no disco do sistema.**
-- `patches/`: 7 patches de núcleo para o psxrecomp `a4243da5` (ordem e descrição em `patches/README.md`).
+- `docs/01..09`: estratégia, fluxo, desempenho, depuração, armadilhas, casos, controles, lacunas, e widescreen com menu. `docs/ambiente/`: preparar o ambiente (Linux original, Linux novo com `scripts/setup-ambiente.sh`, Linux + Windows, Windows em uso). **Nunca instalar no disco do sistema.**
+- `patches/`: 9 patches para o psxrecomp `a4243da5` e 1 para o `recomp-ui` (ordem e descrição em `patches/README.md`).
 - `scripts/`: scripts genéricos (`scripts/windows/`: modelos em PowerShell). Lidos por `config.sh`; `nav.py` é o único arquivo específico de jogo.
 - `template/`: esqueleto copiado para um projeto novo pelo `scripts/novo-projeto.sh`.
 
 ## Controles, volume e medidor de fps (pedidos fixos do usuário; valem para todo jogo)
 - **Controles do jogador 1** (`docs/07-controles.md`): direcional = setas; triângulo = W; quadrado = A; círculo = D; X = S; L1 = Q; R1 = E; L2 = Z; R2 = C; Start = Enter. Select, L3 e R3 ficam no padrão do framework (Right Shift, T, Y). Arquivo `keybinds.ini`: mudar **só** o `[player1]`.
 - **Volume:** teclas `+` (Shift+=, `=`, `+` do teclado numérico) e `-` (`-`, `-` do teclado numérico) em `config.ini` `[KeyMap] VolumeUp/VolumeDown`, em passos de 5. **Volume inicial 10%** em `settings.toml` `[audio] volume = 10` (o mesmo arquivo liga `[video] render_thread = true`).
-- **Medidor de fps:** **canto superior esquerdo, fonte pequena, com o frametime ao lado** (`patches/fps-osd-frametime.patch`; formato `Game NN FPS xx.x ms (max yy)  N.NNx`). Liga com a tecla **F** ou `PSX_FPS_TELEMETRY=1`; o `jogar.sh` do template já liga.
+- **Medidor de fps:** **canto superior esquerdo, fonte pequena, com o frametime ao lado** (`patches/fps-osd-frametime.patch`; formato `Game NN FPS xx.x ms (max yy)  N.NNx`). Liga com a tecla **F** ou `PSX_FPS_TELEMETRY=1`; o `jogar.sh` do template já liga. No launcher: Settings > Display > Frame counter (`show_fps`, ligado no `settings.toml` do template).
 - **Arquivos prontos:** `template/docs/controles/` (`keybinds.ini`, `config.ini`, `settings.toml` e `input.ini`, o do controle). Eles ficam na pasta do executável (`build/<modo>/`) e **somem numa recompilação limpa**: reinstalar com `scripts/instalar-controles.sh <build>` em todo build novo (o `build-final.sh` já copia). Fechar e reabrir o jogo para valer.
 - Confirmar antes de entregar: o medidor aparece ao abrir pelo `jogar.sh`; as teclas e o volume funcionam com o teclado real (nos títulos A e B o volume não foi testado à mão); a tecla de confirmação do menu varia por jogo (no A, círculo; no B, X): anotar no `docs/07-controles.md` do projeto.
 

@@ -22,7 +22,7 @@ O PS1 não tem câmera em 3D com proporção de tela. O jogo projeta os vértice
 | Técnica | O que faz | Onde aparece |
 |---|---|---|
 | **Comprimir a projeção do GTE + esticar na apresentação** | Comprime o X projetado (fator 0,75 para 16:9) e estica a imagem final na proporção larga, o que dá campo de visão maior. É o mesmo "widescreen hack" do DuckStation, mas feito na biblioteca de GTE do runtime, então vale para o código gerado, o interpretador e os overlays | `docs/WIDESCREEN.md`; Ape Escape, Bloody Roar II |
-| **Native-wide** (desenhar numa superfície larga de verdade) | O renderizador usa uma superfície mais larga e desenha o mundo ali, em vez de comprimir e esticar. É o modo entregue hoje pelo framework, no toggle Widescreen do launcher (só no renderizador software) | `docs/WIDESCREEN.md` §"Native-wide 16:9 (shipped)"; `NATIVE-WIDE-PROJECTION.md` |
+| **Native-wide** (desenhar numa superfície larga de verdade) | O renderizador usa uma superfície mais larga e desenha o mundo ali, em vez de comprimir e esticar. É o modo entregue hoje pelo framework, por mod do título (no título D, com OpenGL) | `docs/WIDESCREEN.md` §"Native-wide 16:9 (shipped)"; `NATIVE-WIDE-PROJECTION.md` |
 | **Alargar o descarte (culling) de tela** | O recompilador acha a checagem de "fora da tela" do jogo (`sltiu …,0x140` para a largura e `sltiu …,0xE0` para a altura) e alarga a margem com `psx_ws_x_margin()`. É o `[widescreen.cull] auto_screen_x`, que é **automático**. Há variantes manuais para casos que ele não pega (`[[widescreen.cull.sxy]]`, `window`, `angle`, `aspect_cone`) | `config_schema.md`; Bloody Roar II (`sltiu 0x200/0x1E0` alargado na geração do código) |
 | **Ativar objetos fora dos 4:3** | Inimigos e objetos que o jogo só "acorda" dentro da tela original passam a acordar na borda larga. Mexe na lógica do jogo, por título | Mega Man X6 (ativação de inimigos protegida), SotN |
 | **Correção de proporção por primitiva** | O recompilador insere `psx_ws_sprite_tag()` nas funções de desenho de personagens e sprites (`sprite_tag_funcs`), para que sprites e HUD não fiquem esticados. A descoberta das funções é **manual, por jogo** | `WIDESCREEN.md` |
@@ -35,10 +35,10 @@ O PS1 não tem câmera em 3D com proporção de tela. O jogo projeta os vértice
 | **Persiana animada** | Faz a transição suave entre 16:9 e 4:3 (`psx_mod_set_widescreen_shutter`) | `WIDESCREEN.md` (2026-12-07) |
 
 ### Como ligar num projeto nosso
-- `game.toml`: `[video] aspect_ratio = "16:9"`, ou deixar `"4:3"` e o jogador escolher no launcher. Um bloco `[widescreen]` opcional recebe os endereços por jogo (`sprite_tag_funcs`, `[widescreen.cull] ...`).
+- **Corrigido em 22/12/2026, com o título D:** no `a4243da5`, `aspect_ratio = "16:9"` no `game.toml` não liga nada. O formato largo só vem de um mod do título, e funciona no OpenGL. Método testado: `../09-widescreen-e-menu.md`.
+- No `game.toml`, um bloco `[widescreen]` opcional recebe os endereços por jogo (`sprite_tag_funcs`, `[widescreen.cull] ...`).
 - Depois de mudar a lista de endereços de descarte, é preciso **gerar o código e recompilar o cache AOT de novo**. Os endereços ficam no código gerado.
 - Diagnóstico pelo servidor TCP: `ws_aspect 16 9`, `ws_margin`, `ws_census` (lista as primitivas desenhadas) e o `gpu_state` (`ws.*`).
-- O título B já tem `aspect_ratio = "4:3"` no `game.toml`; o caminho para testar está pronto.
 
 ### Limites conhecidos
 - Fundos pré-renderizados e salas estáticas não têm arte além dos 4:3: aparecem faixas pretas, ou o quadro volta para 4:3.
@@ -48,6 +48,7 @@ O PS1 não tem câmera em 3D com proporção de tela. O jogo projeta os vértice
 
 ### Para os nossos títulos
 - **Título B** (corrida e perseguição 3D): bom candidato. É 3D, então `auto_screen_x` + compressão da projeção deve cobrir a maior parte. Faltaria ancorar o HUD.
+- **Título D** (corrida e arena 3D): feito em 16:9 e 21:9, sem mudar o descarte.
 - **Título A / Metal Slug X** (2D de sprites): difícil. O widescreen de jogo 2D depende de arte de fundo além dos 4:3 e de ativar inimigos na borda, como no SotN e no MMX6. É trabalho de lógica por jogo.
 
 ### Caso: Gran Turismo 2 e os polígonos defeituosos (pesquisa de 22/12/2026)

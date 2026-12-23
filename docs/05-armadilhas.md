@@ -28,6 +28,16 @@
 - **`dma_gpu_ll.h` é copiado para a ferramenta dos overlays:** não mexer nele, para não invalidar o cache AOT.
 - **Save state é ligado ao renderizador:** o gravado com OpenGL falhou ao carregar no renderizador por software. O memory card não passa por isso.
 - **Modos trancados pelo jogo:** o teste automático só alcança o que está liberado; contar com um save de progresso.
+- **Mudar `mod_instruction_sites` desliga os módulos nativos sem avisar:** a identidade do código gerado muda e eles deixam de carregar. Rodar `compilar_overlays.py` de novo e conferir os despachos nativos (título D).
+- **Medir com vsync e o PC parado engana:** o Windows baixa a taxa de composição e o jogo dá 19 a 32 fps; com `PSX_VSYNC=0`, 60 (títulos D, E e F). Medido com `DwmFlush` e o jogo fechado: 26 Hz.
+- **`PSX_VSYNC=0` vaza para as configurações:** entrar pelo PLAY com a variável definida grava `vsync = "immediate"` no `settings.toml`. Voltar para `on` antes de entregar.
+- **O contador nativo/interpretado do `overlay_loader` engana.** Usar `dirty_ram_stats.insns_run` por quadro, de até 565 mil: os títulos E e F ficam em menos de 1%.
+- **Comparar RAM acha falsos candidatos:** no título F, o "estado do jogo" era um contador de animação. Conferir no código quem escreve no endereço.
+- **`Couldn't find C0 patch hash` com tela preta:** a OpenBIOS não conhece a variante da biblioteca que altera o kernel. Pistola de luz: patch 10, gerado por `scripts/openbios_initgun2.py`; outra variante segue o mesmo caminho.
+- **"Travou" pode ser regra do jogo:** no título F o relógio parado era o fim do tempo, esperando o Start. Ver a tela antes de depurar.
+- **No menu do jogo, voltar pode descartar:** no título E, triângulo é "Abort" e a opção mudada não é gravada. Testar o cartão saindo pela linha de confirmação e com um valor diferente do padrão.
+- **O `title.py add` traz o `recomp-ui` mais novo,** e o patch 9 é do `ca9e3028`: fixar antes de aplicar.
+- **Build novo apaga as escolhas do launcher** guardadas em `settings.toml`, porque os controles são copiados por cima.
 - **Windows:** cuidados em `build-recipe-windows.md`.
 
 ## Regras do usuário (valem em todo projeto)

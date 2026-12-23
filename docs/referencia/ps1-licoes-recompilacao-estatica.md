@@ -229,3 +229,22 @@ Start `0xFFF7` (65527) · X `0xBFFF` (49151) · X+esquerda `0xBF7F` (49023) · X
 - **Treino com partida real:** um script que navega até a partida pelo TCP (`press`) e dirige por 2×180 s deu +1,9% sobre o treino do modo demonstração. O build instrumentado (`-fprofile-update=atomic`) roda a ~10 q/s; cada rodada leva ~12 min.
 - **Chamadas nativas diretas** (`PSX_NATIVE_STATIC_CALLS`/`TAIL_CHAINS`) não agem nos shards do cache AOT (`!PSX_OVERLAY_DLL_BUILD`). Se o motor roda do cache, a opção não ajuda.
 - **Self-heal de vsync:** o bloqueio do XWayland com a janela oculta ocorre no primeiro desenho no back buffer, não na troca. A correção mede a apresentação inteira (`present-self-heal-whole-present.patch`).
+
+## 9. Lições do título D (22/12/2026): widescreen e menu
+- **Testar ao vivo antes de programar:** `display_aspect` pelo servidor de debug mostra em minutos se o jogo desenha além do 4:3.
+- **No psxrecomp, widescreen é um mod do título.** O `game.toml` não liga.
+- **HUD por tabela exata de elementos,** não por posição na tela.
+- **Conferir a pausa:** sem 3D novo, a imagem volta para 4:3.
+- **Mudou `mod_instruction_sites`? Recompilar os módulos nativos.** Eles param de carregar sem erro.
+- **Não medir com vsync e o PC parado.**
+- Detalhes: `../09-widescreen-e-menu.md`.
+
+## 10. Lições dos títulos E e F (23/12/2026)
+- **Buraco na lateral tem três causas:** descarte por vértice, cone de visão do mapa e oclusão. Conferir as três.
+- **Quem decide a tela larga é o laço da fase,** não a contagem de vértices, se o menu tiver 3D.
+- **HUD pela lista de desenho pronta** (`DrawOTag`); texto do meio não se move; peça que gira segue o fundo.
+- **Telas raras escondem defeitos:** deixar o tempo acabar, morrer, esperar elementos tardios.
+- **Tela preta na partida com OpenBIOS:** procurar `Couldn't find C0 patch hash` no log.
+- **LTO no runtime** vale também no Windows com clang.
+- **Teste do cartão com valor diferente do padrão,** senão não prova nada.
+- Casos e números: `../06-casos-titulos-e-e-f.md`.

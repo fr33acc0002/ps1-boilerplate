@@ -1,0 +1,290 @@
+diff --git a/cmake/PsxTitle.cmake b/cmake/PsxTitle.cmake
+index d6a81d7d..f8166e79 100644
+--- a/cmake/PsxTitle.cmake
++++ b/cmake/PsxTitle.cmake
+@@ -285,6 +285,8 @@ function(_psxrecomp_add_title_target manifest)
+         target_compile_definitions(${_target} PRIVATE "PSX_MOD_DISABLED_PACKAGES=\"${_disabled}\"")
+     endif()
+     if(PSXT_WIDESCREEN_MOD)
++        set_property(SOURCE "${PSXRECOMP_ROOT}/runtime/src/main.cpp" APPEND PROPERTY
++            COMPILE_DEFINITIONS "PSX_WIDESCREEN_MOD_PACKAGE=\"${PSXT_WIDESCREEN_MOD}\"")
+         set_property(SOURCE "${RECOMP_UI_ROOT}/src/common/backends/imgui/launcher_imgui.cpp"
+             APPEND PROPERTY COMPILE_DEFINITIONS
+             "RECOMP_UI_DISPLAY_WIDESCREEN_PACKAGE=\"${PSXT_WIDESCREEN_MOD}\""
+diff --git a/docs/PLAYER_SETTINGS.md b/docs/PLAYER_SETTINGS.md
+index 0a999b53..cfbcadca 100644
+--- a/docs/PLAYER_SETTINGS.md
++++ b/docs/PLAYER_SETTINGS.md
+@@ -7,7 +7,7 @@ saved in executable-side `settings.toml`, and applied on startup and after Play.
+ The provider merges a fresh file before each write and rejects malformed files;
+ a stale launcher snapshot must not overwrite newer preference edits.
+ 
+-The typed provider covers 49 values: seven existing preferences plus 42 additional
++The typed provider covers 51 values: seven existing preferences plus 44 additional
+ runtime preferences. Existing launcher controls supply renderer, aspect, VSync,
+ interpolation, interpolation rate and widescreen. Environment overrides remain
+ authoritative. A title that disables fallback Select shortcuts cannot have them
+@@ -29,6 +29,7 @@ post-processing, PGXP and rewind are player settings, not mods. Where they sit:
+ | Page | Heading | Settings (`settings.toml` key) |
+ |---|---|---|
+ | Display | Display | Internal resolution (`video.internal_resolution`: 1x..32x, default 4x), then the post-processing and other display rows |
++| Display | Display | Aspect ratio (`video.aspect`, only with a `title.toml` `widescreen_mod` that has an `aspect` choice; edits that mod, 4:3 turns it off, never in `settings.toml`), Frame counter (`video.show_fps`) |
+ | Display | CRT filter | Screen model (`video.crt_filter`), Scanlines (`video.scanlines`), Scanline strength (`video.scanline_strength`) |
+ | Display | Image filtering | Smoothing (`video.antialiasing`), Texture filtering (`video.texture_filtering`), FMV filtering (`video.fmv_filter`), Upscaling (`video.upscaler`: off or fsr1, OpenGL), FSR sharpness (`video.fsr_sharpness`: 0..100, with the player's own FSR 1 choice) |
+ | Display | Automatic resolution | `video.dynamic_resolution`, `dynamic_resolution_min`, `match_display_max_lines`, `supersample`, `supersample_disable_at_lines` |
+diff --git a/recompiler/src/player_settings.h b/recompiler/src/player_settings.h
+index b1c2bb9f..a8337ebc 100644
+--- a/recompiler/src/player_settings.h
++++ b/recompiler/src/player_settings.h
+@@ -41,6 +41,7 @@ inline constexpr const char kInternalResolutionChoices[] =
+  * declarations and operational compiler/cache settings are not preferences. */
+ inline const PlayerSettingSpec kExtraPlayerSettings[] = {
+     {"video","internal_resolution","Internal resolution","Display",PlayerSettingKind::Choice,0,0,kInternalResolutionChoices},
++    {"video","show_fps","Frame counter","Display",PlayerSettingKind::Boolean,0,1,""},
+     {"video","antialiasing_mode","Post-process antialiasing","Display",PlayerSettingKind::Choice,0,0,"off,fxaa,fxaa_hq"},
+     {"video","bloom","Bloom strength (0-2)","Display",PlayerSettingKind::Number,0,2,""},
+     {"video","post_shader","Post-effect chain (.pfx)","Display",PlayerSettingKind::Text,0,0,""},
+diff --git a/runtime/src/launcher_player_settings.inc b/runtime/src/launcher_player_settings.inc
+index b5d76ea6..10f18940 100644
+--- a/runtime/src/launcher_player_settings.inc
++++ b/runtime/src/launcher_player_settings.inc
+@@ -32,6 +32,17 @@ std::string s_player_settings_error;
+  * for a title that offers it; values already saved stay in settings.toml. */
+ unsigned s_player_settings_devices=PSXRecompV4::kSpecialDevicesNone;
+ const RecompLauncherCModProvider* s_player_settings_original=nullptr;
++/* The title's widescreen package (title.toml widescreen_mod). Widescreen is
++ * mod-owned, so the Display page's Aspect ratio row only edits that package's
++ * selection: "4:3" is the feature off, any other value is its "aspect" choice.
++ * Nothing is saved to settings.toml and the Mods page shows the same state. */
++#if defined(PSX_WIDESCREEN_MOD_PACKAGE)
++std::string s_player_settings_widescreen=PSX_WIDESCREEN_MOD_PACKAGE;
++#else
++std::string s_player_settings_widescreen;
++#endif
++const char kPlayerAspect[]="video.aspect";
++const char kPlayerAspectOff[]="4:3";
+ RecompLauncherCModProvider s_player_settings_provider{};
+ 
+ template<class T> std::string player_setting_text(T value) {
+@@ -131,6 +142,54 @@ const char* player_settings_page(const char* feature) {
+     for (const auto& page:kPlayerSettingsPages) if (feature && !std::strcmp(feature,page.id)) return page.page;
+     return "";
+ }
++bool player_aspect_find(void* context,RecompLauncherCModFeature& feature,RecompLauncherCModOption& option) {
++    const auto* mods=s_player_settings_original;
++    if (s_player_settings_widescreen.empty() || !mods->feature_choice_get) return false;
++    for (int i=0,n=mods->feature_count(context);i<n;++i) {
++        feature={};
++        if (!mods->feature_get(context,i,&feature) || s_player_settings_widescreen!=feature.package_id) continue;
++        for (int j=0;j<feature.option_count;++j) {
++            option={};
++            if (mods->feature_option_get(context,feature.package_id,feature.id,j,&option) &&
++                !std::strcmp(option.id,"aspect") && option.type==RECOMP_MOD_OPTION_CHOICE) return true;
++        }
++    }
++    return false;
++}
++bool player_aspect_listed(void* context,const char* page) {
++    RecompLauncherCModFeature feature; RecompLauncherCModOption option;
++    return !std::strcmp(page,"Display") && player_aspect_find(context,feature,option);
++}
++int player_aspect_option(void* context,RecompLauncherCModOption* out) {
++    RecompLauncherCModFeature feature; RecompLauncherCModOption option;
++    if (!out || !player_aspect_find(context,feature,option)) return 0;
++    *out={};
++    std::snprintf(out->id,sizeof out->id,"%s",kPlayerAspect);
++    std::snprintf(out->label,sizeof out->label,"Aspect ratio");
++    std::snprintf(out->group,sizeof out->group,"Display");
++    std::snprintf(out->value,sizeof out->value,"%s",feature.enabled?option.value:kPlayerAspectOff);
++    std::snprintf(out->description,sizeof out->description,"4:3 is the original picture. Wider ratios show more at the sides without stretching. Same setting as %s on the Mods page. Applies next launch.",feature.name);
++    out->type=RECOMP_MOD_OPTION_CHOICE;
++    out->choice_count=option.choice_count+1;
++    return 1;
++}
++int player_aspect_choice(void* context,int index,RecompLauncherCModChoice* out) {
++    RecompLauncherCModFeature feature; RecompLauncherCModOption option;
++    if (!out || index<0 || !player_aspect_find(context,feature,option)) return 0;
++    if (index) return s_player_settings_original->feature_choice_get(context,feature.package_id,feature.id,option.id,index-1,out);
++    *out={};
++    std::snprintf(out->value,sizeof out->value,"%s",kPlayerAspectOff);
++    std::snprintf(out->label,sizeof out->label,"%s",kPlayerAspectOff);
++    return 1;
++}
++int player_aspect_set(void* context,const char* value) {
++    RecompLauncherCModFeature feature; RecompLauncherCModOption option;
++    if (!value || !player_aspect_find(context,feature,option)) return 0;
++    const auto* mods=s_player_settings_original;
++    if (!std::strcmp(value,kPlayerAspectOff)) return mods->feature_enable(context,feature.package_id,feature.id,0);
++    return mods->feature_set_option(context,feature.package_id,feature.id,option.id,value) &&
++           mods->feature_enable(context,feature.package_id,feature.id,1);
++}
+ int player_settings_count(void* context) {
+     return s_player_settings_original->feature_count(context)+kPlayerSettingsPageCount;
+ }
+@@ -148,10 +207,12 @@ int player_settings_feature(void* context,int index,RecompLauncherCModFeature* o
+     std::snprintf(out->status,sizeof out->status,"Saved immediately. Applies on the next game launch; command-line and environment overrides still win.");
+     out->enabled=1;
+     each_player_setting([&](const PlayerSpec& spec) { out->option_count+=player_setting_listed(spec) && !std::strcmp(page,spec.page); });
++    out->option_count+=player_aspect_listed(context,page);
+     return 1;
+ }
+ int player_settings_option(void* context,const char* package,const char* feature,int index,RecompLauncherCModOption* out) {
+     if (!player_settings_own(package)) return s_player_settings_original->feature_option_get(context,package,feature,index,out);
++    if (player_aspect_listed(context,player_settings_page(feature)) && index--==0) return player_aspect_option(context,out);
+     const auto* spec=player_setting_at(player_settings_page(feature),index);
+     if (!spec || !out) return 0;
+     *out={};
+@@ -161,6 +222,7 @@ int player_settings_option(void* context,const char* package,const char* feature
+     std::snprintf(out->group,sizeof out->group,"%s",PSXRecompV4::player_setting_heading(*spec));
+     std::snprintf(out->value,sizeof out->value,"%s",s_player_setting_values[id].c_str());
+     std::snprintf(out->description,sizeof out->description,"Saved to [%s] %s. Applies next launch. Explicit command-line/environment overrides win.%s",spec->section,spec->key,
++                  id=="video.show_fps"?" Shows speed and frame time in the corner; the Display performance hotkey (F) toggles it while playing.":
+                   id=="video.fast_boot"?" Skips the boot animation only; kernel initialization and executable loading still run.":
+                   id=="video.bios_hle"?" Computes supported BIOS kernel services in the host; this is separate from skipping the animation.":
+                   id=="memcard.dir"?" Explicit per-card paths still take precedence.":
+@@ -200,6 +262,7 @@ int player_settings_option(void* context,const char* package,const char* feature
+ int player_settings_choice(void* context,const char* package,const char* feature,const char* option,int index,RecompLauncherCModChoice* out) {
+     if (!player_settings_own(package)) return s_player_settings_original->feature_choice_get
+         ? s_player_settings_original->feature_choice_get(context,package,feature,option,index,out):0;
++    if (option && !std::strcmp(option,kPlayerAspect)) return player_aspect_choice(context,index,out);
+     const auto* spec=player_setting_named(option);
+     if (!spec || spec->kind!=PlayerKind::Choice || index<0 || !out) return 0;
+     std::istringstream list(spec->choices);
+@@ -224,6 +287,7 @@ int player_settings_choice(void* context,const char* package,const char* feature
+ int player_settings_set(void* context,const char* package,const char* feature,const char* option,const char* value) {
+     s_player_settings_error.clear();
+     if (!player_settings_own(package)) return s_player_settings_original->feature_set_option(context,package,feature,option,value);
++    if (option && !std::strcmp(option,kPlayerAspect)) return player_aspect_set(context,value);
+     const auto* spec=option?player_setting_named(option):nullptr;
+     if (!spec || !value || !player_setting_listed(*spec) || std::strcmp(spec->page,player_settings_page(feature)) || !PSXRecompV4::player_setting_valid(*spec,value)) {
+         s_player_settings_error="That setting value is not valid."; return 0;
+diff --git a/runtime/src/player_startup_settings.inc b/runtime/src/player_startup_settings.inc
+index f6842ce7..ac536d51 100644
+--- a/runtime/src/player_startup_settings.inc
++++ b/runtime/src/player_startup_settings.inc
+@@ -18,6 +18,7 @@ static void apply_extra_player_settings(const PSXRecompV4::UserSettings& prefs,
+         if (found==prefs.extra_player_settings.end() || !PSXRecompV4::player_setting_valid(spec,found->second)) continue;
+         const auto& value=found->second;
+         (void)psx_host_enh_player_set(id.c_str(),value.c_str());
++        if (id=="video.show_fps" && !std::getenv("PSX_FPS_TELEMETRY")) { s_fps_telemetry_enabled=value=="true"; }
+         if (id=="video.antialiasing_mode") { g_video_post_aa=value=="off" ? 0 : value=="fxaa" ? 1 : 2; }
+         if (id=="video.bloom") { g_video_bloom=static_cast<decltype(g_video_bloom)>(std::strtod(value.c_str(),nullptr)); }
+         if (id=="video.post_shader") { g_video_post_shader=value; }
+@@ -56,6 +57,7 @@ static void apply_extra_player_settings(const PSXRecompV4::UserSettings& prefs,
+ static std::map<std::string,std::string> player_settings_baseline(bool fast_boot,bool bios_hle,
+         bool keep_intro,int audio_buffer,const std::filesystem::path& memcard_dir) {
+     std::map<std::string,std::string> values;
++    values["video.show_fps"]="false";
+     values["video.antialiasing_mode"]=g_video_post_aa==0 ? "off" : g_video_post_aa==1 ? "fxaa" : "fxaa_hq";
+     values["video.bloom"]=player_setting_text(g_video_bloom);
+     values["video.post_shader"]=g_video_post_shader;
+diff --git a/runtime/tests/test_player_settings_provider.cpp b/runtime/tests/test_player_settings_provider.cpp
+index a22cfaef..b4d818aa 100644
+--- a/runtime/tests/test_player_settings_provider.cpp
++++ b/runtime/tests/test_player_settings_provider.cpp
+@@ -44,6 +44,7 @@ static int g_low_latency_input=1;
+ static bool g_mouse_capture_wanted;
+ static int texture_batching;
+ static void gl_renderer_set_texture_window_batching(int value) { texture_batching=value; }
++static int s_fps_telemetry_enabled=-1;
+ #include "psx_path_utf8.h" /* main.cpp includes it before this .inc */
+ #include "../src/launcher_player_settings.inc"
+ #include "../src/player_startup_settings.inc"
+@@ -54,6 +55,54 @@ static int no_option(void*,const char*,const char*,int,RecompLauncherCModOption*
+ static int no_set(void*,const char*,const char*,const char*,const char*) { return 0; }
+ static int no_enable(void*,const char*,const char*,int) { return 0; }
+ 
++/* A title's widescreen package, as the mod runtime presents it. */
++static int g_wide_on=1;
++static std::string g_wide_aspect="16:9";
++static int wide_count(void*) { return 1; }
++static int wide_get(void*,int,RecompLauncherCModFeature* out) {
++    *out={};std::strcpy(out->package_id,"t.wide");std::strcpy(out->id,"widescreen");
++    std::strcpy(out->name,"Widescreen");out->enabled=g_wide_on;out->option_count=1;return 1;
++}
++static int wide_option(void*,const char*,const char*,int i,RecompLauncherCModOption* out) {
++    if(i)return 0;
++    *out={};std::strcpy(out->id,"aspect");std::strcpy(out->value,g_wide_aspect.c_str());
++    out->type=RECOMP_MOD_OPTION_CHOICE;out->choice_count=2;return 1;
++}
++static int wide_choice(void*,const char*,const char*,const char*,int i,RecompLauncherCModChoice* out) {
++    if(i<0||i>1)return 0;
++    *out={};std::strcpy(out->value,i?"21:9":"16:9");std::strcpy(out->label,out->value);return 1;
++}
++static int wide_set(void*,const char*,const char*,const char*,const char* v) {
++    if(std::strcmp(v,"16:9")&&std::strcmp(v,"21:9"))return 0;
++    g_wide_aspect=v;return 1;
++}
++static int wide_enable(void*,const char*,const char*,int on) { g_wide_on=on;return 1; }
++/* The Aspect ratio row edits the package's own selection and adds 4:3 = off. */
++static void check_aspect_row() {
++    RecompLauncherCModProvider mods{};
++    mods.feature_count=wide_count;mods.feature_get=wide_get;mods.feature_option_get=wide_option;
++    mods.feature_choice_get=wide_choice;mods.feature_set_option=wide_set;mods.feature_enable=wide_enable;
++    const auto* p=player_settings_provider(&mods);
++    RecompLauncherCModFeature page{};RecompLauncherCModOption row{};RecompLauncherCModChoice choice{};
++    assert(p->feature_get(nullptr,2,&page) && !std::strcmp(page.id,"display"));
++    const int plain=page.option_count;
++    s_player_settings_widescreen="t.wide";
++    assert(p->feature_get(nullptr,2,&page) && page.option_count==plain+1);
++    auto value=[&]{assert(p->feature_option_get(nullptr,kPlayerSettingsPackage,"display",0,&row));return std::string(row.value);};
++    assert(value()=="16:9" && !std::strcmp(row.id,"video.aspect") && row.choice_count==3);
++    const char* const want[]={"4:3","16:9","21:9"};
++    for(int i=0;i<3;++i)assert(p->feature_choice_get(nullptr,kPlayerSettingsPackage,"display",row.id,i,&choice)&&!std::strcmp(choice.value,want[i]));
++    assert(!p->feature_choice_get(nullptr,kPlayerSettingsPackage,"display",row.id,3,&choice));
++    auto set=[&](const char* v){return p->feature_set_option(nullptr,kPlayerSettingsPackage,"display","video.aspect",v);};
++    assert(set("4:3") && !g_wide_on && g_wide_aspect=="16:9" && value()=="4:3");
++    assert(!set("5:4") && !g_wide_on);
++    assert(set("21:9") && g_wide_on && value()=="21:9");
++    assert(p->feature_option_get(nullptr,kPlayerSettingsPackage,"display",plain,&row));
++    assert(!p->feature_option_get(nullptr,kPlayerSettingsPackage,"display",plain+1,&row));
++    assert(p->feature_option_get(nullptr,kPlayerSettingsPackage,"general",0,&row) && std::strcmp(row.id,"video.aspect"));
++    s_player_settings_widescreen.clear();
++}
++
+ int main() {
+     const auto path=std::filesystem::temp_directory_path()/
+         ("player-settings-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".toml");
+@@ -63,6 +112,7 @@ int main() {
+     original.feature_count=no_features;original.feature_get=no_feature;
+     original.feature_option_get=no_option;original.feature_set_option=no_set;original.feature_enable=no_enable;
+     player_settings_configure(path,player_settings_baseline(false,false,false,100,"cards"));
++    check_aspect_row();
+     const auto* provider=player_settings_provider(&original);
+     assert(provider->feature_count(provider->ctx)==3);
+     /* Device settings are listed only for a title that offers the device
+@@ -73,7 +123,7 @@ int main() {
+         {"video.fov_scale","1.5"},{"video.fast_boot","true"},{"video.bios_hle","true"},
+         {"video.low_latency_input","false"},{"memcard.dir","cards/test"},
+         {"controller.mouse_sensitivity","2.5"},{"controller.mouse_capture","true"},
+-        {"video.antialiasing_mode","fxaa_hq"},{"video.bloom","0.75"},
++        {"video.show_fps","true"},{"video.antialiasing_mode","fxaa_hq"},{"video.bloom","0.75"},
+         {"video.post_shader","filters/test.pfx"},{"video.supersample","1.5"},
+         {"video.pgxp_tolerance","-1"},{"video.pgxp_position_fallback","false"},
+         {"video.pgxp_preserve_projection","true"},{"video.pgxp_depth_buffer","true"},
+@@ -109,7 +159,7 @@ int main() {
+             ++controls;
+         }
+     }
+-    assert(controls==50);
++    assert(controls==51);
+     assert(!placed.count("video.frame_generation_method"));
+     assert(!provider->feature_set_option(nullptr,kPlayerSettingsPackage,"display","video.frame_generation_method","reprojection"));
+     /* The launcher layout: Internal resolution on Display, the CRT filter,
+@@ -138,7 +188,7 @@ int main() {
+     assert(!provider->feature_set_option(nullptr,kPlayerSettingsPackage,"display","video.match_display_max_lines","1"));
+     // Leading-zero editor input must save as legal TOML and reload as integer64.
+     auto prefs=PSXRecompV4::load_user_settings(path);
+-    assert(!prefs.parse_error && prefs.extra_player_settings.size()==43);
++    assert(!prefs.parse_error && prefs.extra_player_settings.size()==44);
+     assert(!prefs.extra_player_settings.count("video.frame_generation_method"));
+     assert(prefs.has_fast_boot && prefs.fast_boot && prefs.has_bios_hle && prefs.bios_hle);
+     assert(prefs.fov_scale==1.5 && !prefs.low_latency_input && prefs.mouse_sensitivity==2.5 && prefs.mouse_capture);
+@@ -146,6 +196,7 @@ int main() {
+     bool intro=false;int audio=100;
+     apply_extra_player_settings(prefs,intro,audio);
+     assert(intro && audio==64 && controller_anti_deadzone==2048 && g_jogcon_ffb_invert && !g_title_select_shortcuts);
++    assert(s_fps_telemetry_enabled==1);
+     assert(g_video_post_aa==2 && g_video_bloom==0.75f && g_video_post_shader=="filters/test.pfx");
+     assert(g_video_ss_milli==1500 && g_title_ss_milli==1500 && g_title_resolution.supersample_milli==1500);
+     assert(g_video_dynres && g_title_resolution.dynamic_resolution && g_title_resolution.dynamic_resolution_min==PSX_IR_SCALE(2));

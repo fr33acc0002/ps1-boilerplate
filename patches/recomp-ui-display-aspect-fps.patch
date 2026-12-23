@@ -1,0 +1,12 @@
+diff --git a/src/common/backends/imgui/launcher_psx_settings.inc b/src/common/backends/imgui/launcher_psx_settings.inc
+index d1798bd..5bd738e 100644
+--- a/src/common/backends/imgui/launcher_psx_settings.inc
++++ b/src/common/backends/imgui/launcher_psx_settings.inc
+@@ -178,6 +178,7 @@ static void draw_psx_presets(LauncherModel* m) {
+ static const char* psx_option_group(const char* id) {
+     if (!strncmp(id,"audio.",6)) return "Audio";
+     if (!strncmp(id,"controller.",11)) return "Input";
++    if (!strcmp(id,"video.aspect") || !strcmp(id,"video.show_fps")) return "Picture";
+     if (!strcmp(id,"video.geometry_correction") || !strcmp(id,"video.perspective_texturing")) return "Picture";
+     if (!strncmp(id,"video.pgxp_",11)) return "Display";
+     if (!strcmp(id,"video.fast_boot") || !strcmp(id,"video.bios_hle") ||

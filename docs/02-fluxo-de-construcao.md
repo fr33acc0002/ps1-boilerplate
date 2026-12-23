@@ -32,8 +32,10 @@ python3 psxrecomp/tools/title.py add --project-root . --disc "<.cue>"    # gera 
 
 ## 3. Patches de núcleo, todos antes do primeiro build
 ```sh
-for p in runtime-crash-fixes fps-osd-frametime pgo-consistent-debug-tools pgo-atomic-counters present-self-heal-whole-present gpu-draw-pacing aot-extent-duplicate-name; do
+for p in runtime-crash-fixes fps-osd-frametime pgo-consistent-debug-tools pgo-atomic-counters present-self-heal-whole-present gpu-draw-pacing aot-extent-duplicate-name display-aspect-fps openbios-initgun2; do
   git -C psxrecomp apply --check "$PWD/../docs/patches/$p.patch" && git -C psxrecomp apply "$PWD/../docs/patches/$p.patch"; done
+git -C recomp-ui checkout ca9e30287f74ba1dd6da580dfe318e1f58284e2b; git -C recomp-ui submodule update --init --recursive; git add recomp-ui   # o add traz o mais novo
+git -C recomp-ui apply "$PWD/../docs/patches/recomp-ui-display-aspect-fps.patch"   # o recomp-ui vem do title.py add
 ```
 Motivo: qualquer mudança no runtime depois do PGO invalida os perfis. Descrição de cada patch: `../patches/README.md`.
 

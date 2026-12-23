@@ -1,0 +1,98 @@
+diff --git a/bios/OpenBIOS.toml b/bios/OpenBIOS.toml
+index 6fe95e73..197f8dfd 100644
+--- a/bios/OpenBIOS.toml
++++ b/bios/OpenBIOS.toml
+@@ -40,7 +40,7 @@ entry_pc     = "0xBFC00000"
+ text_size    = "0x80000"
+ 
+ [program.image]
+-sha256          = "be97ad279c0330d4ab77334c922da3c869e5792078bbd321654d02f0303e491e"
++sha256          = "c2a6c3e92fc931996ae7eb55550702bc62338c3aec4cf3fd66f17a437997b253"
+ license         = "MIT"
+ redistributable = true
+ 
+diff --git a/bios/openbios.bin b/bios/openbios.bin
+index d94e41b37a3c26a76d0644c4810edf288b0e52d0..cd5499542ce6b6f04643ce649ff88dbb4229068e 100644
+GIT binary patch
+delta 431
+zcmZo@P-tjS*ica~bZEbz&B6VwHqHz}Dx3_$DhvkAUG>|$>KV&6OjcNuAjVRkURuy_
+yV1JImq5bihd6^~YrFqIm+Y6Z(Erhl=FfnS5k~9f{i3V2fMhR@&jS|?;%?AK&Q*#{v
+
+delta 405
+zcmZo@P-tjS*ica~ba20*&B6VwHqHz}DjW>LDhf-QyXv=h)iaiD*xtazs3|l`(k=uh
+S3%uIjZj`{b-6(<m+<X9CP-&I`
+
+diff --git a/cmake/psx_openbios_read_job.cmake b/cmake/psx_openbios_read_job.cmake
+index 9528babe..b6eea0e8 100644
+--- a/cmake/psx_openbios_read_job.cmake
++++ b/cmake/psx_openbios_read_job.cmake
+@@ -23,7 +23,7 @@ function(psxrecomp_openbios_read_job target)
+         endif()
+         set(_found TRUE)
+         file(READ "${_source}" _body)
+-        if(NOT _body MATCHES "BIOS SHA256: be97ad279c0330d4ab77334c922da3c869e5792078bbd321654d02f0303e491e")
++        if(NOT _body MATCHES "BIOS SHA256: c2a6c3e92fc931996ae7eb55550702bc62338c3aec4cf3fd66f17a437997b253")
+             message(FATAL_ERROR "Native OpenBIOS read requires the audited BIOS image")
+         endif()
+         set(_definition "void OpenBIOS_func_1FC03A78(CPUState* cpu) {")
+diff --git a/docs/performance/openbios-read-job.md b/docs/performance/openbios-read-job.md
+index 8b564c88..b3f3da3d 100644
+--- a/docs/performance/openbios-read-job.md
++++ b/docs/performance/openbios-read-job.md
+@@ -6,7 +6,7 @@ to retain the original generated request. Oracle builds also retain the
+ generated firmware. Existing CMake caches explicitly set to OFF remain OFF;
+ set the option to ON to adopt this default in those build directories.
+ The audited OpenBIOS image is
+-`be97ad279c0330d4ab77334c922da3c869e5792078bbd321654d02f0303e491e`.
++`c2a6c3e92fc931996ae7eb55550702bc62338c3aec4cf3fd66f17a437997b253`.
+ It replaced `fabe498f...` on 2026-12-09 for the memory card fix
+ pcsx-redux/nugget#418. The audited request, `cdromBlockReading` at
+ 0xBFC03A78-0xBFC03CEB, is byte for byte the same in both images, and the RAM
+diff --git a/runtime/tests/test_execution_profile.py b/runtime/tests/test_execution_profile.py
+index 4433fc1a..bad01a41 100644
+--- a/runtime/tests/test_execution_profile.py
++++ b/runtime/tests/test_execution_profile.py
+@@ -26,7 +26,7 @@ def check_openbios_paths(args, root, temp):
+     body = source / 'OpenBIOS_full.c'
+     # Synthetic selector fixture; the actual generated-body contract is tested
+     # separately by test_openbios_read_job.py.
+-    original = ('/* BIOS SHA256: be97ad279c0330d4ab77334c922da3c869e5792078bbd321654d02f0303e491e */\n'
++    original = ('/* BIOS SHA256: c2a6c3e92fc931996ae7eb55550702bc62338c3aec4cf3fd66f17a437997b253 */\n'
+                 'typedef int CPUState; extern int result;\n'
+                 'void OpenBIOS_func_1FC03A78(CPUState* cpu) { result=1; }\n')
+     body.write_text(original)
+diff --git a/runtime/tests/test_openbios_read_job.py b/runtime/tests/test_openbios_read_job.py
+index b0c98a78..4119f869 100644
+--- a/runtime/tests/test_openbios_read_job.py
++++ b/runtime/tests/test_openbios_read_job.py
+@@ -20,7 +20,7 @@ def main():
+     args = parser.parse_args()
+     root = Path(__file__).resolve().parents[2]
+     source = args.generated.read_text(encoding='utf-8')
+-    if 'BIOS SHA256: be97ad279c0330d4ab77334c922da3c869e5792078bbd321654d02f0303e491e' not in source:
++    if 'BIOS SHA256: c2a6c3e92fc931996ae7eb55550702bc62338c3aec4cf3fd66f17a437997b253' not in source:
+         raise ValueError('Unaudited BIOS image')
+     matches = list(re.finditer(r'void OpenBIOS_func_1FC03A78\(CPUState\* cpu\)\s*\{', source))
+     if len(matches) != 1:
+diff --git a/runtime/tests/test_openbios_read_selection.py b/runtime/tests/test_openbios_read_selection.py
+index 432f32db..7265b6e1 100644
+--- a/runtime/tests/test_openbios_read_selection.py
++++ b/runtime/tests/test_openbios_read_selection.py
+@@ -15,7 +15,7 @@ def main():
+     root = Path(__file__).resolve().parents[2]
+     source = args.output.resolve() / 'src'
+     source.mkdir(parents=True, exist_ok=True)
+-    body = '''/* BIOS SHA256: be97ad279c0330d4ab77334c922da3c869e5792078bbd321654d02f0303e491e */
++    body = '''/* BIOS SHA256: c2a6c3e92fc931996ae7eb55550702bc62338c3aec4cf3fd66f17a437997b253 */
+ void OpenBIOS_func_1FC03A78(CPUState* cpu);
+ void OpenBIOS_func_1FC03A78(CPUState* cpu) { original_request(cpu); }
+ void continuation(CPUState* cpu) { OpenBIOS_func_1FC03A78(cpu); }
+@@ -80,7 +80,7 @@ file(WRITE "${{CMAKE_CURRENT_BINARY_DIR}}/selected.txt" "${{_sources}}")
+     (source / 'RetailBIOS_full.c').write_text('void retail_bios(void) {}\n', encoding='utf-8')
+     configure('retail-bios-default', 'ENHANCED', other_bios=True)
+     configure('retail-bios-on', 'ENHANCED', 'ON', other_bios=True)
+-    bios.write_text(body.replace('be97ad27', '00000000'), encoding='utf-8')
++    bios.write_text(body.replace('c2a6c3e9', '00000000'), encoding='utf-8')
+     configure('wrong-image', 'ENHANCED', 'ON', error='audited BIOS image')
+     bios.write_text(body.replace('void OpenBIOS_func_1FC03A78(CPUState* cpu) {',
+                                  'void missing_read_body(CPUState* cpu) {'), encoding='utf-8')

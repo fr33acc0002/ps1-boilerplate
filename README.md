@@ -1,4 +1,4 @@
-# ps1-boilerplate-v2: conhecimento e modelo para recompilação estática de PS1 (psxrecomp)
+# ps1-boilerplate: conhecimento e modelo para recompilação estática de PS1 (psxrecomp)
 
 Consolida, em 22/12/2026, o que foi aprendido em:
 - **título A** (`../ps1-metal-slug1/`, 2D): dois crashes de núcleo corrigidos, motor de 25% para 99,9% nativo;
@@ -14,7 +14,7 @@ Nada aqui contém conteúdo do disco ou da BIOS. Uso pessoal e não comercial (l
 0. **`CLAUDE.md`**: regras para trabalhar nesta pasta e como usá-la.
 1. **`PROMPT.md`**: colar no Claude Code para um jogo novo (trocar `<JOGO>`, `<REGIÃO>`, `<CAMINHO>`).
 2. **`CHECKLIST.md`**: o passo a passo marcável.
-3. **`scripts/novo-projeto.sh <nome-generico> <.cue>`**: cria `../ps1-<nome>/` com o template, os scripts, o psxrecomp fixado e os 7 patches. No Windows, seguir `docs/build-recipe-windows.md`.
+3. **`scripts/novo-projeto.sh <nome-generico> <.cue>`**: cria `../ps1-<nome>/` com o template, os scripts, o psxrecomp fixado e os 9 patches dele (o do `recomp-ui` entra depois do `title.py add`). No Windows, seguir `docs/build-recipe-windows.md`.
 
 ## Estrutura
 | Pasta / arquivo | Conteúdo |
@@ -26,12 +26,13 @@ Nada aqui contém conteúdo do disco ou da BIOS. Uso pessoal e não comercial (l
 | `docs/05-armadilhas.md` | máquina, Wayland/XWayland, NTFS, framework e regras do usuário |
 | `docs/06-casos-titulos-a-e-b.md` | números e linha do tempo dos dois projetos |
 | `docs/06-casos-titulo-c.md` | terceiro projeto: vários overlays, Windows, números e lições |
-| `docs/06-casos-titulo-d.md` | quarto projeto: motor no boot, CD-DA, módulos com o mesmo endereço |
+| `docs/06-casos-titulo-d.md` | quarto projeto: motor no boot, CD-DA, módulos com o mesmo endereço, widescreen e menu |
 | `docs/bugfix-lista-gpu-atrasada.md` | texto que some porque a lista da GPU foi lida cedo demais |
 | `docs/build-recipe-windows.md` | receita completa no Windows, com tempos medidos |
 | `docs/07-controles.md` | mapa de teclas padrão, controle (gamepad), volume e máscaras de botões por script |
 | `docs/08-lacunas.md` | o que ainda não se sabe (ler antes de prometer prazo) |
-| `patches/` | os 7 patches de núcleo para `a4243da5` (verificados em sequência) + `README.md` |
+| `docs/09-widescreen-e-menu.md` | widescreen real (16:9 e 21:9) por mod do título e launcher antes do jogo |
+| `patches/` | 9 patches para o psxrecomp `a4243da5` e 1 para o `recomp-ui` (verificados em sequência) + `README.md` |
 | `scripts/` | `config.sh`, `psxtcp.py`, `nav.py` (**único a adaptar por jogo**), `bench.py`, `rodada.sh`, `pgo_train_real.py`, `build-final.sh`, `instalar-controles.sh`, `dbg.py`, `isols.py`, `repro_hidden.py`, `stall_capture.py` + `stall.gdb`, `novo-projeto.sh`; do título C: `dbgw.py`, `medir_nativo.py`, `gerar_perfil_overlays.py`, `compilar_overlays.py`, `windows/` (`env.ps1`, `build-quick.ps1`, `jogar.ps1`) e `notas_sync.py` (pacote das notas pessoais para o artifact privado) |
 | `docs/README.md` | índice de `docs/`: o que é processo de recomp e o que são notas pessoais |
 | `docs/referencia/` | pesquisa e lições que valem para todo recomp: estratégia, lições do título A, melhorias (widescreen, netplay) e soluções de fps/travadas |

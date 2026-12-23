@@ -75,7 +75,7 @@ F5 salva rápido, Shift+F5 carrega, F7 abre o menu de savestate, F8 rebobina, F3
 
 ## Medidor de fps (todos os títulos psxrecomp)
 - Tecla **F**: liga/desliga o medidor no **canto superior esquerdo**, em fonte bitmap pequena. No título B (com `docs/patches/fps-osd-frametime.patch`), o formato é `Game NN FPS xx.x ms (max yy)  N.NNx`: frametime médio e pior frametime do último segundo; sem o patch, é `Game NN FPS 1.00x`. Ele também aparece no título da janela. Para trocar a tecla: `config.ini` → `[KeyMap]` `DisplayPerf = <tecla>`.
-- Para já abrir com o medidor ligado: `PSX_FPS_TELEMETRY=1` no ambiente. Não há opção no `settings.toml`. O título B tem o `ps1-police-chases/jogar.sh`, que já faz isso.
+- Para já abrir com o medidor ligado: `PSX_FPS_TELEMETRY=1` no ambiente ou, com o patch 8, `[video] show_fps = true` no `settings.toml` (Settings > Display > Frame counter no launcher). A variável tem prioridade. O título B tem o `ps1-police-chases/jogar.sh`, que já faz isso.
 
 
 ## Botões por script (TCP `press` com `buttons`; ativos em baixo)

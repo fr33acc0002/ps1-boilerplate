@@ -16,8 +16,8 @@ Marcar à medida que avança. Detalhes em `docs/02-fluxo-de-construcao.md` e `do
 - [ ] `PLANO.md`, `FEASIBILITY.md`, `DEVLOG.md`, `ISSUES.md` criados. **Esperar a aprovação do usuário.**
 
 ## Etapa 2: de pé
-- [ ] `scripts/novo-projeto.sh <nome> <.cue>` (submódulo `a4243da5` + 7 patches). No Windows: `docs/build-recipe-windows.md`.
-- [ ] `title.py add`, depois preencher `EXE`/`CUE` em `config.sh`.
+- [ ] `scripts/novo-projeto.sh <nome> <.cue>` (submódulo `a4243da5` + 9 patches). No Windows: `docs/build-recipe-windows.md`.
+- [ ] `title.py add`, voltar o `recomp-ui` para `ca9e3028` e aplicar nele o patch 9, depois preencher `EXE`/`CUE` em `config.sh`.
 - [ ] `title.py build --mode quick --jobs 2 --cmake-arg=-DCMAKE_BUILD_TYPE=RelWithDebInfo`.
 - [ ] `./instalar-controles.sh quick` (teclas, volume +/- e volume inicial 10%). Testar com o teclado real; anotar a tecla de confirmação do menu.
 - [ ] Boot até o menu (fase a). `dispatch_stats`: fração nativa.
@@ -37,7 +37,15 @@ Marcar à medida que avança. Detalhes em `docs/02-fluxo-de-construcao.md` e `do
 - [ ] `jogar.sh` apontando para o final; o medidor (fps + frametime) aparece no canto superior esquerdo; controles reinstalados no build final.
 - [ ] `repro_hidden.py` confirma que a janela oculta não trava.
 
+## Etapa 4: widescreen (só se o usuário pedir, com o jogo estável; `docs/09-widescreen-e-menu.md`)
+- [ ] `display_aspect` ao vivo numa partida: bordas sem buracos em curvas. Com buracos: descarte por vértice, cone de visão e oclusão (`09` §3).
+- [ ] Menus com 3D continuam em 4:3 (`gte_game_mode = false` e a cena decidida pelo laço da fase).
+- [ ] HUD nas bordas; pausa continua larga; mensagens do meio da tela inteiras (deixar o tempo acabar, perder, ganhar).
+- [ ] Mudou `mod_instruction_sites`? Refazer os módulos nativos e conferir os despachos nativos.
+- [ ] Todas as telas e modos em cada proporção, e com o mod desligado. Medir com `PSX_VSYNC=0`.
+
 ## Fechamento
-- [ ] Lições novas em `recomp/ps1-boilerplate/docs/referencia/ps1-licoes-recompilacao-estatica.md` e, se forem gerais, em `ps1-boilerplate-v2/docs/`.
+- [ ] `settings.toml` com `vsync = "on"` (os testes com `PSX_VSYNC=0` podem ter gravado `immediate`).
+- [ ] Lições novas em `ps1-boilerplate/docs/` e o essencial em `docs/referencia/ps1-licoes-recompilacao-estatica.md`.
 - [ ] Lacunas de `docs/08-lacunas.md` resolvidas pelo projeto, atualizadas.
 - [ ] Cópias de controles, manifestos e scripts em `backup-build/`. Commit só se o usuário pedir.

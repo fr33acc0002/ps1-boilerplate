@@ -16,8 +16,8 @@ Estratégia para o próximo jogo **nesta máquina** (i5-8265U, Ubuntu 24.04, GNO
 
 ## Passos
 1. `. ps1-metal-slug1/env.sh` (ou `. ./config.sh` dentro do projeto) antes de cmake/ninja/gcc/pkg-config/python do framework.
-2. Ler o disco: `python3 ps1-boilerplate-v2/scripts/isols.py <bin> cat SYSTEM.CNF`.
-3. `ps1-boilerplate-v2/scripts/novo-projeto.sh title-c "<.cue>"` cria `recomp/ps1-title-c/` com o psxrecomp `a4243da5` e os 6 patches.
+2. Ler o disco: `python3 ps1-boilerplate/scripts/isols.py <bin> cat SYSTEM.CNF`.
+3. `ps1-boilerplate/scripts/novo-projeto.sh title-c "<.cue>"` cria `recomp/ps1-title-c/` com o psxrecomp `a4243da5` e os 6 patches.
 4. Seguir `../02-fluxo-de-construcao.md` e `../../CHECKLIST.md` (quick → cache AOT → jogar → build final LTO+PGO).
 
 ## Faltou pacote?

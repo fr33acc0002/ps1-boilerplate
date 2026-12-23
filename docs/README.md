@@ -12,9 +12,10 @@ Organizado em 22/12/2026. Há duas partes: o que serve para fazer um recomp (ver
 | `03-desempenho.md` | ganhos medidos, agrupamento das compilações, PGO/LTO, regras de medição |
 | `04-depuracao-e-crashes.md` | método, comandos TCP, bugs de núcleo resolvidos |
 | `05-armadilhas.md` | máquina, Wayland, NTFS, framework, regras do usuário |
-| `06-casos-titulos-a-e-b.md`, `06-casos-titulo-c.md`, `06-casos-titulo-d.md` | números e lições de cada projeto (para estimar prazo) |
+| `06-casos-titulos-a-e-b.md`, `06-casos-titulo-c.md`, `06-casos-titulo-d.md`, `06-casos-titulos-e-e-f.md` | números e lições de cada projeto (para estimar prazo) |
 | `07-controles.md` | mapa de teclas padrão do usuário, controle, volume e botões por script (**aplicar em todo recomp novo**) |
 | `08-lacunas.md` | o que ainda não se sabe |
+| `09-widescreen-e-menu.md` | widescreen real por mod do título e launcher antes do jogo |
 | `build-recipe-windows.md` | receita completa no Windows |
 | `bugfix-lista-gpu-atrasada.md` | bug de núcleo corrigido no título C |
 | `ambiente/` | como montar o ambiente: esta máquina, Linux novo, Linux + Windows, Windows |

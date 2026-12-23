@@ -28,6 +28,8 @@ Base: `ps1-police-chases/docs/performance/` (frentes 01–11, de 21/12/2026) e `
 
 **Por que o LTO rende e o `-O3` não:** o gargalo é o próprio motor de emulação. No perfil do título B, ciclos/timers ficaram em ~26%, despacho em ~14%, memória em ~11%, código do jogo em 13–35% e GPU em 1%. São muitas funções pequenas, espalhadas por arquivos diferentes do runtime, e só o LTO permite embuti-las entre arquivos. O código do jogo é dominado por acesso à memória emulada, sem laços vetorizáveis.
 
+**No Windows com clang, sem PGO (título F, build `quick`):** no mesmo trecho da fase, de 55 a 57 para 59,6 a 59,9 vblanks/s. Uma comparação, sem as 3 rodadas alternadas; o teto é 60. Já ligado em `scripts/windows/build-quick.ps1`.
+
 **99% nativo não garante velocidade.** São duas medidas diferentes; meça as duas.
 
 ## Agrupamento: só 3 compilações demoradas por projeto

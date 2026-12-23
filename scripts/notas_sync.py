@@ -89,8 +89,8 @@ def main():
     if a.cmd == 'pack':
         files = collect(a.notas)
         os.makedirs(a.out, exist_ok=True)
-        open(os.path.join(a.out, 'notas.md'), 'w', encoding='utf-8').write(pack(files))
-        open(os.path.join(a.out, 'index.html'), 'w', encoding='utf-8').write(index_html(files))
+        open(os.path.join(a.out, 'notas.md'), 'w', encoding='utf-8', newline='\n').write(pack(files))
+        open(os.path.join(a.out, 'index.html'), 'w', encoding='utf-8', newline='\n').write(index_html(files))
         print(f'{len(files)} notas -> {a.out}/notas.md e index.html')
     elif a.cmd == 'unpack':
         if not a.bundle or not a.dest:
@@ -98,7 +98,7 @@ def main():
         for rel, text in unpack(open(a.bundle, encoding='utf-8').read()):
             p = os.path.join(a.dest, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
-            open(p, 'w', encoding='utf-8').write(text)
+            open(p, 'w', encoding='utf-8', newline='\n').write(text)
             print('escrito', p)
     else:
         files = collect(a.notas)
